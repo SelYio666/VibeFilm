@@ -1,6 +1,6 @@
 # 配置与协议 · v1
 
-音轨、局部框选、热图和批注证据见 [Studio](studio.md)。项目与纯文本批注沿用 `version: 1`；新选项按需启用。旧引擎会拒绝新增字段。
+音轨、局部框选、热图和批注证据见 [Studio](studio.md)。[自动审片与返修验收](audit.md)说明检测阈值、镜头映射、返修单与全片核对。项目与纯文本批注沿用 `version: 1`；新选项按需启用。旧引擎会拒绝新增字段。
 
 ## 一个可改的项目
 
@@ -30,7 +30,7 @@
 
 路径基于配置文件所在目录，分隔符 `/`。只接受项目内本地 MP4/M4V/MOV/MKV/WebM；实际可解码性取决于 PyAV 所带编解码器。取第一条非封面视频流，支持恒定几何、正交旋转和常规显示宽高比。无有效显示时间戳、时间戳不严格递增、分辨率中途改变或容器帧数与解码不符时拒绝猜测。请先另存可解码副本，保留原母版。
 
-`validate` 只校验配置结构；`inspect` 才读素材、SRT 和手工点。配置和批注 JSON 各限 4 MB。配置字段未知时拒绝。结构见 [schemas](../schemas/)，跨字段互斥、文件状态、预算等以引擎为准。CLI `schema project|selection|notes|batch` 在 `result` 中返回结构。
+`validate` 只校验配置结构；`inspect` 才读素材、SRT 和手工点。配置和批注 JSON 各限 4 MB。配置字段未知时拒绝。结构见 [schemas](../schemas/)，跨字段互斥、文件状态、预算等以引擎为准。CLI `schema project|selection|notes|batch|repair` 在 `result` 中返回结构。
 
 ## 怎么选帧
 
@@ -78,9 +78,13 @@
 | `film_inspect` | `{}` | 帧数、时间、轨道、版本哈希、预设、限制 |
 | `film_markers` | `{"kind":"cues","query":"关键词"}` 或 chapters/cuts | 分页列表，仅 cues 支持 query |
 | `film_chunks` | `{"size":24,"overlap":2,"offset":0,"limit":5}` | 连续分块的选择器 |
+| `film_audit` | `{"kind":"all","offset":0,"limit":8,"report":true,"compare":false}` | 候选、定位选择器、可选本地报告路径，不返回图片 |
+| `film_locate` | `{"frame":73}` | 章节、最近标记、镜头和精确源坐标，缺失处为 null |
+| `film_repair_plan` | `{"ticket":返修单的整个JSON对象}` | 只读返修范围、镜头段与保护帧 |
+| `film_verify` | 与 repair_plan 相同 | 全片比对另存的 B；另查 `passed`、未预期变化和剩余候选 |
 | `film_plan` | `{"selection":{"time":"1.2","radius":3}}` | 帧范围、焦点、像素数、run_id |
 | `film_review` | 与 plan 相同 | 本地相对路径、焦点、缓存状态，不自动传图 |
 | `film_preview` | `{"frame":24}` | 若项目允许，返回一张不超过 960×960 的主片 JPEG |
 | `film_handoff` | `{"notes":批注文件的整个JSON对象}` | 通过核验的文字与复查坐标 |
 
-Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path)` 读取一份配置快照；项目变化后重新创建对象。方法为 `summary()`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)` 和 `batch(job,expected_plan=None)`。MCP 不接受额外文件路径、不提供任意命令或批量执行工具。示例见 [agent.py](../examples/agent.py)。
+Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path)` 读取一份配置快照；项目变化后重新创建对象。方法为 `summary()`、`audit(offset=0,limit=12,kind="all",report=False,compare=False)`、`locate(frame)`、`repair_plan(ticket)`、`verify(ticket)`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)` 和 `batch(job,expected_plan=None)`。MCP 不接受额外文件路径、不提供任意命令或批量执行工具。示例见 [agent.py](../examples/agent.py)。

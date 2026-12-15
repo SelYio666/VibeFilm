@@ -27,7 +27,7 @@ def test_stdio(tmp_path):
         async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
             await client.initialize()
             tools = await client.list_tools()
-            assert len(tools.tools) == 7
+            assert len(tools.tools) == 11
 
             async def call(name, **data):
                 result = await client.call_tool("film_" + name, data)
@@ -36,6 +36,15 @@ def test_stdio(tmp_path):
 
             meta = await call("inspect")
             assert meta["frames"] == 96
+            audit = await call("audit", report=True)
+            assert "images" not in audit and "audit.html" in audit["artifacts"]
+            assert (await call("locate", frame=24))["shot"] is None
+            ticket = {k: audit[k] for k in ("version", "source", "audit_id")}
+            ticket["targets"] = [dict(start=24, end=25)]
+            contract = await call("repair_plan", ticket=ticket)
+            assert contract["protected_frames"] == 95
+            check = await call("verify", ticket=ticket)
+            assert not check["passed"] and check["unexpected_count"] > 0
             assert (await call("chunks", size=24))["total"] == 4
             assert (await call("markers", kind="cues", query="ring"))["total"] == 1
             args = {"selection": {"frame": 24, "profile": "pair"}}

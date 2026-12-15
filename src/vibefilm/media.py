@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -9,6 +10,7 @@ from bisect import bisect_right
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
+from struct import Struct
 from tempfile import NamedTemporaryFile
 
 import av
@@ -119,11 +121,20 @@ def picture(frame, width, height):
     return im
 
 
+# 6 bytes per frame, independent of audit thresholds and cut detection.
+METRICS = Struct(">HHH")
+
+
+def mad(a, b):
+    return ImageStat.Stat(ImageChops.difference(a, b)).mean[0] / 255 if a is not None else 0.0
+
+
 def scan(path, settings, limit):
     pts = []
     keys = []
     cuts = []
-    previous = None
+    previous = older = None
+    metrics = bytearray()
     with video(path) as (obj, s):
         unit = Fraction(s.time_base)
         size = None
@@ -140,17 +151,17 @@ def scan(path, settings, limit):
             tail = f.duration
             if f.key_frame:
                 keys.append(n)
-            if settings.cuts:
-                small = f.to_image(width=64, height=36).convert("L")
-                if previous is not None:
-                    score = ImageStat.Stat(ImageChops.difference(previous, small)).mean[0] / 255
-                    if score >= settings.threshold:
-                        hit = {"frame": n, "score": round(score, 5)}
-                        if not cuts or n - cuts[-1]["frame"] >= settings.min_gap:
-                            cuts.append(hit)
-                        elif score > cuts[-1]["score"]:
-                            cuts[-1] = hit
-                previous = small
+            small = f.to_image(width=64, height=36).convert("L")
+            score = mad(previous, small)
+            values = (ImageStat.Stat(small).mean[0] / 255, score, mad(older, small))
+            metrics.extend(METRICS.pack(*(round(x * 65535) for x in values)))
+            if settings.cuts and score >= settings.threshold:
+                hit = {"frame": n, "score": round(score, 5)}
+                if not cuts or n - cuts[-1]["frame"] >= settings.min_gap:
+                    cuts.append(hit)
+                elif score > cuts[-1]["score"]:
+                    cuts[-1] = hit
+            older, previous = previous, small
         if not pts:
             raise ValueError("No frames decoded")
         if s.frames and s.frames != len(pts):
@@ -183,6 +194,7 @@ def scan(path, settings, limit):
         return dict(
             time_base=str(unit),
             pts=pts,
+            metrics=base64.b64encode(metrics).decode("ascii"),
             tail=tail,
             tail_estimated=estimated,
             keys=keys,
@@ -210,7 +222,7 @@ class Timeline:
 
         self.stamp = stamp
         self.original = stamp()
-        key = digest([2, av.__version__, video_path.name, str(video_path), settings.model_dump(), limit])
+        key = digest([3, av.__version__, video_path.name, str(video_path), settings.model_dump(), limit])
         f = cache / (key + ".json")
         info = {}
         if f.is_symlink():

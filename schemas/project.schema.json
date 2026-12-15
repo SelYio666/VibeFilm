@@ -1,5 +1,55 @@
 {
   "$defs": {
+    "Audit": {
+      "additionalProperties": false,
+      "properties": {
+        "black_max": {
+          "default": 0.025,
+          "maximum": 0.25,
+          "minimum": 0,
+          "title": "Black Max",
+          "type": "number"
+        },
+        "hold_max": {
+          "default": 0.0006,
+          "maximum": 0.1,
+          "minimum": 0,
+          "title": "Hold Max",
+          "type": "number"
+        },
+        "hold_frames": {
+          "default": 8,
+          "maximum": 100000,
+          "minimum": 2,
+          "title": "Hold Frames",
+          "type": "integer"
+        },
+        "flash_min": {
+          "default": 0.22,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Flash Min",
+          "type": "number"
+        },
+        "return_max": {
+          "default": 0.045,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Return Max",
+          "type": "number"
+        },
+        "ignore": {
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "maxItems": 1000,
+          "title": "Ignore",
+          "type": "array"
+        }
+      },
+      "title": "Audit",
+      "type": "object"
+    },
     "Cue": {
       "additionalProperties": false,
       "properties": {
@@ -313,6 +363,86 @@
       "title": "Settings",
       "type": "object"
     },
+    "Shot": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "source_start": {
+          "default": 0,
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Source Start",
+          "type": "integer"
+        },
+        "step_num": {
+          "default": 1,
+          "maximum": 100000,
+          "minimum": -100000,
+          "title": "Step Num",
+          "type": "integer"
+        },
+        "step_den": {
+          "default": 1,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Step Den",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "id",
+        "source"
+      ],
+      "title": "Shot",
+      "type": "object"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    },
     "Track": {
       "additionalProperties": false,
       "description": "Exactly one input: zero-based audio stream in A, or a local PCM WAV.",
@@ -453,6 +583,17 @@
       "maxItems": 5000,
       "title": "Cues",
       "type": "array"
+    },
+    "shots": {
+      "items": {
+        "$ref": "#/$defs/Shot"
+      },
+      "maxItems": 10000,
+      "title": "Shots",
+      "type": "array"
+    },
+    "audit": {
+      "$ref": "#/$defs/Audit"
     },
     "scan": {
       "$ref": "#/$defs/Scan"

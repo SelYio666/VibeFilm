@@ -8,7 +8,7 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 
-from .spec import Notes, Selection
+from .spec import Notes, Repair, Selection
 from .workflow import Workflow, parse_config
 
 
@@ -48,6 +48,36 @@ def make_server(project: Path):
         """Plan fixed-length contiguous frame ranges without exporting all images."""
         with lock:
             return Workflow(config).chunks(size, overlap, offset, limit)
+
+    @tool()
+    def film_audit(
+        offset: int = 0,
+        limit: int = 12,
+        kind: Literal["all", "black", "hold", "flash"] = "all",
+        report: bool = False,
+        compare: bool = False,
+    ) -> dict[str, Any]:
+        """Page through visual candidates, not diagnoses. report writes local previews; compare adds aligned B. No media bytes returned."""
+        with lock:
+            return Workflow(config).audit(offset, limit, kind, report, compare)
+
+    @tool()
+    def film_locate(frame: int) -> dict[str, Any]:
+        """Map an output frame to a configured shot, rational source position and nearest cue. Missing shot means unknown."""
+        with lock:
+            return Workflow(config).locate(frame)
+
+    @tool()
+    def film_repair_plan(ticket: Repair) -> dict[str, Any]:
+        """Validate a scoped ticket and return read-only shot segments and protected neighbors. Never renders or runs code."""
+        with lock:
+            return Workflow(config).repair_plan(ticket.model_dump())
+
+    @tool()
+    def film_verify(ticket: Repair) -> dict[str, Any]:
+        """Expensive: compare A and new B in full RGB24 and check timing and target candidates. No audio validation."""
+        with lock:
+            return Workflow(config).verify(ticket.model_dump())
 
     @tool()
     def film_plan(selection: Selection) -> dict[str, Any]:

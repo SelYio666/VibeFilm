@@ -27,6 +27,13 @@ notes*.json
 *.jpg
 *.jpeg
 !docs/orbit.png
+!docs/ridgeline.png
+repair*.json
+!schemas/repair.schema.json
+audit.json
+plan.json
+verification.json
+selection-*.json
 review.html
 manifest.json
 frames.csv

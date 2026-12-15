@@ -22,4 +22,6 @@ jobs:
       - run: python -m pytest -q
       - run: python -m build --wheel
       - run: python examples/make_demo.py demo
+      - run: python examples/repair_demo.py demo/ridge
+      - run: vibefilm -p demo/ridge/vibefilm.json verify demo/ridge/repair.json
       - run: vibefilm -p demo/vibefilm.json review --cue contact --profile studio

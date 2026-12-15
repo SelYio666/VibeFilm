@@ -17,7 +17,7 @@ import av
 import PIL
 from PIL import Image, ImageDraw
 
-from . import __version__
+from . import __version__, audit, repair
 from .audio import audio_plan, render_tracks
 from .difference import evidence
 from .media import Timeline, digest, fingerprint, folder, local, read_json, write_json
@@ -103,6 +103,22 @@ class Workflow:
         self.reference = None
         for c in self.config.cues:
             self._cue_frame(c)
+        for spans in [self.config.shots, self.config.audit.ignore]:
+            if spans and spans[-1].end > self.video.n:
+                raise ValueError("Shot or ignored range outside timeline")
+
+    def locate(self, frame):
+        self.video.unchanged()
+        return dict(source=self.video.sha, audit_id=audit.binding(self), **audit.Locator(self).at(frame))
+
+    def audit(self, offset=0, limit=12, kind="all", report=False, compare=False):
+        return audit.audit(self, offset, limit, kind, report, compare)
+
+    def repair_plan(self, ticket):
+        return repair.plan(self, ticket)
+
+    def verify(self, ticket):
+        return repair.verify(self, ticket)
 
     def _timeline(self, path):
         return Timeline(path, self.cache, self.config.scan, self.config.limits.max_index_frames)
@@ -135,6 +151,7 @@ class Workflow:
             rotation=m["rotation"],
             chapters=len(m["chapters"]),
             cues=len(self.cues),
+            shots=len(self.config.shots),
             cuts=len(m["cuts"]),
             has_reference=bool(self.ref),
             sample_rate=self.config.defaults.sample_rate,

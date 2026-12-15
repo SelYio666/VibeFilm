@@ -2,7 +2,7 @@
 
 **把「大概在六分零六秒」变成一组可核对、可批注、能让 Agent 回到原位的帧。**
 
-A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. No AI service, account or API key required by the core.
+A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. No AI service, account or API key required by the core.
 
 ![Two versions of the original Orbit test clip: at frame 24 A is centered and B is one frame late.](docs/orbit.png)
 
@@ -26,12 +26,31 @@ Use `python -m pip install .` for core only. `python -m vibefilm` works in place
 2. 在 #24 写一句「B 晚了一帧，保持 A 不动」，点 **导出批注**。关闭或刷新前需导出。把下载的 JSON 路径传给 `vibefilm -p demo/vibefilm.json handoff notes.json`。返回的 `items[].selection` 可直接交给下轮 `plan`。保留原项目和对应的 `.vibefilm/reviews`，否则不能回传。
 3. 还可以看 `sheet.jpg` 总览、`frames.csv` 或 `manifest.json`，后两者用于核验时间与源版本。预览图不是无损母版。
 
+## 0.3 · 从一帧异常到局部返修
+
+![Ridgeline: inspect the black frame at 19 against a repaired revision, with adjacent frames protected.](docs/ridgeline.png)
+
+安装后运行以下原创样片。第一条命令输出离线审片页路径，打开后点击候选图放大并切换 A/B。
+
+```sh
+python examples/repair_demo.py demo/ridge
+vibefilm -p demo/ridge/vibefilm.json audit --report --compare --limit 8
+vibefilm -p demo/ridge/vibefilm.json locate 73
+vibefilm -p demo/ridge/vibefilm.json repair-plan demo/ridge/repair.json
+vibefilm -p demo/ridge/vibefilm.json verify demo/ridge/repair.json
+```
+
+The demo redraws 14 of 120 frames in a separate lossless revision. Check `result.passed`, not just `ok`. Use `audit --report` without `--compare` for a single film. Only the demo renders; the engine never edits a master.
+
+样片故意在 #19 插入黑画面、#33–44 重复画面、#73 闪白；#60 是正常硬切，#100 起的有意停顿已在配置声明。先查三处，再看 `unexpected_count` 是否为零。网页导出的返修单可代替 `repair.json`；若只勾选一处，示例 B 的其他两处改动会被报告为超出范围。详见[阈值、镜头表、返修单和验收边界](docs/audit.md)。
+
 ## 自己的项目
 
 ```sh
 vibefilm init shots/master.mp4
 vibefilm -p shots/vibefilm.json validate
 vibefilm -p shots/vibefilm.json inspect
+vibefilm -p shots/vibefilm.json audit --report --limit 8
 vibefilm -p shots/vibefilm.json chunks --size 24 --overlap 2 --limit 5
 vibefilm -p shots/vibefilm.json plan --time 06:06 --profile overview
 vibefilm -p shots/vibefilm.json review --frame 36 --radius 6

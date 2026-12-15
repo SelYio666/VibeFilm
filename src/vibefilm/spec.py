@@ -113,6 +113,68 @@ class Limits(Spec):
     max_index_frames: int = Field(default=300000, ge=1, le=2000000)
 
 
+class Span(Spec):
+    start: Index
+    end: Index
+
+    @model_validator(mode="after")
+    def nonempty(self):
+        if self.end <= self.start:
+            raise ValueError("Expected a nonempty [start, end) interval")
+        return self
+
+
+class Shot(Span):
+    id: Id
+    source: str = Field(min_length=1, max_length=160)
+    source_start: Index = 0
+    step_num: int = Field(default=1, ge=-100000, le=100000)
+    step_den: int = Field(default=1, ge=1, le=100000)
+
+    def position(self, n):
+        return self.source_start + Fraction((n - self.start) * self.step_num, self.step_den)
+
+    @model_validator(mode="after")
+    def valid_source(self):
+        if not self.source.strip() or self.position(self.end - 1) < 0:
+            raise ValueError("Invalid source label or negative source position")
+        return self
+
+
+def ordered(items):
+    if any(a.end > b.start for a, b in zip(items, items[1:])):
+        raise ValueError("Intervals must be sorted and non-overlapping")
+    return items
+
+
+class Audit(Spec):
+    black_max: float = Field(default=0.025, ge=0, le=0.25)
+    hold_max: float = Field(default=0.0006, ge=0, le=0.1)
+    hold_frames: int = Field(default=8, ge=2, le=100000)
+    flash_min: float = Field(default=0.22, gt=0, le=1)
+    return_max: float = Field(default=0.045, ge=0, le=1)
+    ignore: list[Span] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def thresholds(self):
+        ordered(self.ignore)
+        if max(self.return_max, self.hold_max) >= self.flash_min:
+            raise ValueError("return_max and hold_max must be below flash_min")
+        return self
+
+
+class Repair(Spec):
+    version: Literal[1]
+    source: str = Field(pattern="^[0-9a-f]{64}$")
+    audit_id: str = Field(pattern="^[0-9a-f]{24}$")
+    targets: list[Span] = Field(min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def check(self):
+        ordered(self.targets)
+        return self
+
+
 class Project(Spec):
     version: Literal[1]
     title: str = Field(default="VibeFilm", min_length=1, max_length=100)
@@ -122,6 +184,8 @@ class Project(Spec):
     reference: str | None = Field(default=None, min_length=1, max_length=1024)
     tracks: list[Track] = Field(default_factory=list, max_length=6)
     cues: list[Cue] = Field(default_factory=list, max_length=5000)
+    shots: list[Shot] = Field(default_factory=list, max_length=10000)
+    audit: Audit = Field(default_factory=Audit)
     scan: Scan = Field(default_factory=Scan)
     defaults: Settings = Field(default_factory=Settings)
     profiles: dict[Id, Options] = Field(default_factory=dict, max_length=32)
@@ -129,6 +193,9 @@ class Project(Spec):
 
     @model_validator(mode="after")
     def valid(self):
+        ordered(self.shots)
+        if len({x.id for x in self.shots}) != len(self.shots):
+            raise ValueError("Duplicate shot id")
         if len({x.id for x in self.cues}) != len(self.cues):
             raise ValueError("Duplicate cue id")
         if len({t.id for t in self.tracks}) != len(self.tracks):

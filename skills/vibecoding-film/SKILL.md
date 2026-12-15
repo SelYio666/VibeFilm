@@ -1,6 +1,6 @@
 ---
 name: vibecoding-film
-description: Plan code-driven short films and review local edits with VibeFilm. Use for exact frame or subtitle lookup, frame chunks, shot and performance checks, comparing revisions, offline review sheets and replaying editor notes. 适合代码短片导演、镜头试演、对白排查、按帧拆片、字幕定位、版本对照和审片批注回传。
+description: Plan code-driven short films and review local edits with VibeFilm. Use for exact frame or subtitle lookup, frame chunks, shot and performance checks, comparing revisions, offline review sheets, visual anomaly triage, shot mapping, revision verification and replaying editor notes. 适合代码短片导演、镜头试演、对白排查、按帧拆片、字幕定位、版本对照和审片批注回传。
 ---
 
 # Review a film with an editor
@@ -22,6 +22,13 @@ Decide what must stay fixed before looking for a change: selected master, source
 3. Pass `{"selection":...}` to `film_plan` or send the selection alone on stdin to `vibefilm -p PROJECT plan --selection -`. Start sparse, then set `step:1` and a small `radius` near the suspected change. Check focus, clipping and cost before calling `film_review` or `review --selection -` with the same selection. Paths are relative to the project folder. Only call `film_preview` when the owner allows sending that frame to this agent. An artifact path is not evidence you viewed the image.
 4. For action, compare anticipation, first contact, reaction and recovery. Separate camera motion from subject movement. For revisions, align the two versions first; compare changed frames and nearby frames meant to stay fixed. Audio requires listening to corresponding stems and the final mix; a visual match or logical sample number cannot verify sound.
 5. Give the editor `review.html`, the source version, exact frame numbers and the limits of what you actually inspected. Ask them to export JSON before closing. Pass its **contents** to `film_handoff` under `notes`, or use `vibefilm -p PROJECT handoff NOTES.json`. Reuse `items[].selection` for a fresh plan. For audio, this preserves the whole original window; seek to `items[].frame` and select `track`. Check `region` and `evidence.box_xyxy` against A before interpreting changes. A large changed fraction alone does not imply a defect. A wrong source, changed configuration or missing run calls for re-locating, not ignoring the check.
+
+## Find a suspected defect or verify a repair (0.3+)
+
+- Use `film_audit` with `limit:8, report:true` for local triptychs. Review `items[].selection` at full cadence; check edges for long holds. Distinguish intentional pauses, fades and flashes from defects. These tests say nothing about sound.
+- `film_locate` maps output frames to optional shot labels and exact `source_q`. Do not round fractions or infer source files from chapter names. A null shot is unknown.
+- Ask the editor to mark targets and export the ticket. Pass the JSON as `ticket` to `film_repair_plan` and review the allowed ranges, gaps, protected neighbors and `plan_id`. No arbitrary code or rendering in the tool. With approval the host can edit a new revision B; leave A unchanged.
+- For an aligned revision use `film_verify` with that ticket. Check the plan ID, `passed`, unexpected changes and remaining candidates. A successful tool call is not a pass. This full decode compares RGB24 and timing, not sound or artistic intent. Keep lossy re-encodes separate from lossless verification.
 
 ## Handoff to production
 

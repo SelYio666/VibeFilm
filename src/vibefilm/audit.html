@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>VibeFilm · Frame audit</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101317;
+      color: #eef0ef;
+      --stroke: #32383e;
+      --soft: #aab3be;
+      --lime: #c7ee93;
+      --warm: #ffad87;
+      font:
+        14px/1.6 system-ui,
+        "Microsoft YaHei",
+        sans-serif;
+      color-scheme: dark;
+    }
+    header,
+    main,
+    footer {
+      width: min(1520px, 94%);
+      margin: auto;
+    }
+    header,
+    .row,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .brand {
+      font-size: 21px;
+      letter-spacing: -0.6px;
+    }
+    .logo {
+      display: flex;
+      gap: 4px;
+      transform: skew(-14deg);
+      margin-left: 3px;
+    }
+    .logo i {
+      background: var(--lime);
+      height: 20px;
+      width: 6px;
+    }
+    .logo i:last-child {
+      height: 14px;
+      align-self: end;
+    }
+    #project {
+      border-left: 1px solid var(--stroke);
+      padding-left: 16px;
+      font-size: 15px;
+      overflow-wrap: anywhere;
+    }
+    #meta {
+      margin-left: auto;
+    }
+    .soft,
+    small,
+    footer {
+      color: var(--soft);
+    }
+    .mono,
+    time,
+    code {
+      font:
+        13px/1.5 ui-monospace,
+        Consolas,
+        monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #1a1e23;
+      border: 1px solid #373e45;
+      border-radius: 8px;
+      padding: 8px 13px;
+      min-width: 0;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover:enabled,
+    button:focus-visible {
+      border-color: var(--lime);
+    }
+    button:disabled {
+      opacity: 0.46;
+      cursor: default;
+    }
+    button.primary,
+    button[aria-pressed="true"] {
+      background: var(--lime);
+      color: #162011;
+      font-weight: 650;
+      border-color: var(--lime);
+    }
+    main {
+      display: grid;
+      grid-template-columns: 274px minmax(0, 1fr);
+      gap: 32px;
+      padding: 28px 0;
+    }
+    aside {
+      border-right: 1px solid var(--stroke);
+      padding-right: 21px;
+      min-width: 0;
+    }
+    h1,
+    h2,
+    p,
+    figure {
+      margin: 0;
+    }
+    h1 {
+      font-size: 25px;
+      letter-spacing: -0.4px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    .between,
+    footer {
+      justify-content: space-between;
+    }
+    #filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    input {
+      grid-column: 1/-1;
+      width: 100%;
+    }
+    #queue {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      max-height: 58vh;
+      overflow: auto;
+    }
+    #queue button {
+      text-align: left;
+      width: 100%;
+      padding: 12px;
+      border-color: transparent;
+    }
+    #queue button[aria-current="true"] {
+      background: #252e24;
+      border-color: #a4cb79;
+    }
+    #queue time {
+      display: block;
+      color: var(--soft);
+      margin-top: 6px;
+    }
+    #queue b {
+      font-size: 15px;
+    }
+    .tag {
+      font:
+        12px/1.6 ui-monospace,
+        Consolas,
+        monospace;
+      display: inline-block;
+      border-radius: 4px;
+      color: var(--warm);
+      background: #432e27;
+      padding: 1px 6px;
+      margin-right: 7px;
+    }
+    .p2,
+    .p3 {
+      background: #293541;
+      color: #b8d4ec;
+    }
+    .choice {
+      color: var(--lime);
+      font-size: 12px;
+      margin-left: auto;
+    }
+    #stats,
+    #notice {
+      font-size: 13px;
+      color: var(--soft);
+      margin-top: 15px;
+    }
+    #detail {
+      min-width: 0;
+    }
+    #span {
+      font:
+        600 19px ui-monospace,
+        Consolas,
+        monospace;
+      color: var(--lime);
+    }
+    #reason {
+      color: var(--soft);
+      margin: 9px 0 18px;
+    }
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .still {
+      background: #050609;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      aspect-ratio: 16/9;
+      overflow: hidden;
+      color: var(--soft);
+    }
+    #zoom {
+      background: #101317;
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    #zoom::backdrop {
+      background: #050609ec;
+    }
+    #large {
+      display: block;
+      width: min(85vw, 1030px);
+      max-height: 74vh;
+      object-fit: contain;
+      margin-bottom: 12px;
+    }
+    button.still {
+      padding: 0;
+      border: none;
+      width: 100%;
+      cursor: zoom-in;
+    }
+    button.still:focus-visible {
+      outline: 3px solid var(--warm);
+    }
+    .still img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      min-height: 0;
+    }
+    figure:nth-child(2) .still {
+      outline: 2px solid var(--lime);
+      outline-offset: 2px;
+    }
+    figcaption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--soft);
+      padding: 7px 0 0;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    figure:nth-child(2) figcaption {
+      color: var(--lime);
+    }
+    .stripTitle {
+      font-weight: 650;
+      font-size: 13px;
+      margin: 14px 0 9px;
+    }
+    #scale {
+      margin: 20px 0 4px;
+      background: repeating-linear-gradient(90deg, #384047 0 1px, transparent 1px 2%);
+      position: relative;
+      height: 16px;
+      border-bottom: 1px solid #484f56;
+    }
+    #scale button {
+      padding: 0;
+      position: absolute;
+      height: 100%;
+      min-width: 4px;
+      background: #7c8996;
+      border: 0;
+      border-radius: 2px;
+    }
+    #scale button[aria-current="true"] {
+      background: var(--lime);
+      z-index: 1;
+      box-shadow: 0 0 0 2px #101317;
+    }
+    #facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      padding: 16px 0;
+      margin: 12px 0 16px;
+      border-block: 1px solid var(--stroke);
+      overflow-wrap: anywhere;
+    }
+    #facts small {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 3px;
+    }
+    #facts b {
+      font-weight: 500;
+    }
+    #status {
+      color: var(--lime);
+    }
+    #export {
+      margin-left: auto;
+    }
+    #empty {
+      padding: 50px 0;
+      color: var(--soft);
+    }
+    footer {
+      border-top: 1px solid var(--stroke);
+      padding: 16px 0 26px;
+      font-size: 12px;
+    }
+    #nav button {
+      padding: 6px 12px;
+      font-size: 18px;
+    }
+    #nav {
+      gap: 6px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 960px) {
+      main {
+        grid-template-columns: 226px minmax(0, 1fr);
+        gap: 18px;
+      }
+      aside {
+        padding-right: 14px;
+      }
+      #meta {
+        display: none;
+      }
+      #lang {
+        margin-left: auto;
+      }
+      #filters select {
+        padding: 8px;
+      }
+      #export {
+        margin-left: 0;
+      }
+      .strip {
+        gap: 9px;
+      }
+    }
+    @media (max-width: 760px) {
+      #timing {
+        order: 3;
+        width: 100%;
+        text-align: center;
+      }
+      header {
+        gap: 10px;
+        padding: 13px 0;
+      }
+      #project {
+        order: 3;
+        width: 100%;
+        padding: 0;
+        border: 0;
+      }
+      main {
+        display: block;
+        padding: 14px 0;
+      }
+      aside {
+        border: 0;
+        padding: 0 0 18px;
+      }
+      #queue {
+        display: flex;
+        overflow-x: auto;
+      }
+      #queue button {
+        min-width: 183px;
+        padding: 9px;
+      }
+      #filters {
+        margin: 9px 0;
+        grid-template-columns: 1fr 1fr 1.6fr;
+      }
+      input {
+        grid-column: auto;
+      }
+      #stats {
+        margin-top: 8px;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      #span {
+        font-size: 16px;
+      }
+      #reason {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      #facts {
+        grid-template-columns: 1fr 1fr;
+        font-size: 13px;
+        gap: 9px;
+      }
+      #facts div:last-child {
+        grid-column: 1/-1;
+      }
+      figcaption {
+        font-size: 12px;
+      }
+      .row {
+        gap: 8px;
+      }
+      .strip {
+        gap: 7px;
+      }
+      #actions button {
+        flex: auto;
+      }
+      #export {
+        width: 100%;
+      }
+    }
+  </style>
+  <header>
+    <span class="logo">
+      <i></i>
+      <i></i>
+      <i></i>
+    </span>
+    <strong class="brand">VibeFilm</strong>
+    <span id="project"></span>
+    <span id="meta" class="soft mono"></span>
+    <button id="lang">EN</button>
+  </header>
+  <main>
+    <aside>
+      <div class="row between">
+        <h2 data-zh="待复核片段" data-en="Review queue"></h2>
+        <span class="mono soft" id="count"></span>
+      </div>
+      <div id="filters">
+        <select id="kind" aria-label="Type"></select>
+        <select id="priority" aria-label="Priority"></select>
+        <input type="search" id="search" aria-label="Frame or time" />
+      </div>
+      <div id="queue"></div>
+      <p id="stats"></p>
+    </aside>
+    <section>
+      <div id="empty" hidden></div>
+      <div id="detail">
+        <div class="row between">
+          <div class="row">
+            <h1 id="heading"></h1>
+            <span id="span"></span>
+          </div>
+          <div id="nav" class="row">
+            <button id="prev" aria-label="Previous">←</button>
+            <button id="next" aria-label="Next">→</button>
+          </div>
+        </div>
+        <p id="reason"></p>
+        <div id="frames"></div>
+        <div id="scale"></div>
+        <div class="row between soft mono">
+          <span>00:00:00.000</span>
+          <span id="timing"></span>
+          <span id="end"></span>
+        </div>
+        <div id="facts"></div>
+        <div class="row" id="actions">
+          <button id="keep" data-zh="正常，保留" data-en="Keep as is"></button>
+          <button id="fix" data-zh="加入返修" data-en="Mark for repair"></button>
+          <button id="selection" data-zh="下载定位 JSON" data-en="Save selection"></button>
+          <button id="export" class="primary"></button>
+        </div>
+      </div>
+      <p id="notice"></p>
+      <p role="status" id="status"></p>
+    </section>
+  </main>
+  <dialog id="zoom">
+    <img id="large" alt="" />
+    <div class="row between">
+      <span id="caption" class="mono"></span>
+      <button id="swap" hidden>A / B</button>
+      <button id="close" data-zh="关闭" data-en="Close"></button>
+    </div>
+  </dialog>
+  <footer>
+    <span id="hash" class="mono"></span>
+    <span
+      data-zh="本地离线审片 · 仅画面 · 方向键切换候选段"
+      data-en="Offline • Video only • Arrow keys navigate candidates"
+    ></span>
+  </footer>
+  <script type="application/json" id="payload">
+    @@DATA@@
+  </script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      data = JSON.parse($("payload").textContent),
+      items = data.items;
+    let en = data.language === "en",
+      current = items[0],
+      rows = items,
+      decisions = new Map();
+    const tr = (zh, english) => (en ? english : zh);
+    function make(tag, text = "", cls = "") {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      n.className = cls;
+      return n;
+    }
+    function nameOf(k) {
+      return {
+        black: tr("近黑帧", "Near black"),
+        hold: tr("近似持帧", "Near hold"),
+        flash: tr("单帧闪跳", "Flash"),
+      }[k];
+    }
+    const range = (h) => "#" + h.start + (h.end > h.start + 1 ? "–" + (h.end - 1) : "");
+    const pct = (x) => (100 * x).toFixed(3) + "%";
+    function options(id, pairs) {
+      const el = $(id),
+        v = el.value;
+      el.replaceChildren(...pairs.map(([v, s]) => new Option(s, v)));
+      el.value = v || "all";
+    }
+    function labels() {
+      document.documentElement.lang = en ? "en" : "zh-CN";
+      document
+        .querySelectorAll("[data-zh]")
+        .forEach((el) => (el.textContent = en ? el.dataset.en : el.dataset.zh));
+      $("project").textContent = data.title;
+      $("lang").textContent = tr("EN", "中文");
+      $("meta").textContent = `${data.frames.toLocaleString()} ${tr("帧", "frames")}  /  ${data.duration}`;
+      $("search").placeholder = tr("帧号或时间", "Frame or time");
+      options("kind", [
+        ["all", tr("全部类型", "All types")],
+        ...["black", "flash", "hold"].map((k) => [k, nameOf(k)]),
+      ]);
+      options("priority", [["all", tr("优先级", "Priority")], ...["1", "2", "3"].map((v) => [v, "P" + v])]);
+      $("stats").textContent = tr(
+        `本页 ${items.length} 段 · 匹配 ${data.total} 段 · 已忽略 ${data.counts.ignored} 段`,
+        `Page: ${items.length} · Matches: ${data.total} · Ignored: ${data.counts.ignored}`,
+      );
+      $("notice").textContent = tr(
+        "检测结果只供复核。再次点击可撤销标记。关闭前导出返修单，只包含已选区间，不会改动原片。",
+        "Candidates only. Click again to undo. Export marked ranges before closing. This page never edits the film.",
+      );
+      $("hash").textContent =
+        `v${data.engine}   /   A ${data.source.slice(0, 12)}` +
+        (data.reference ? "   /   B " + data.reference.slice(0, 12) : "");
+      $("end").textContent = data.duration;
+      $("empty").textContent = tr("本页没有符合条件的片段。", "No matches on this page.");
+      $("status").textContent = "";
+      render();
+    }
+    function filter() {
+      const q = $("search").value.trim().replace(/^#/, "");
+      rows = items.filter(
+        (h) =>
+          ["all", h.kind].includes($("kind").value) &&
+          ["all", String(h.priority)].includes($("priority").value) &&
+          (!q || (/^\d+$/.test(q) ? Number(q) >= h.start && Number(q) < h.end : h.start_time.includes(q))),
+      );
+      current = rows[0];
+      render();
+    }
+    function go(h) {
+      current = h;
+      render();
+      $("queue")
+        .querySelector("[aria-current=true]")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    function render() {
+      $("count").textContent = `${rows.length} / ${items.length}`;
+      $("queue").replaceChildren();
+      $("scale").replaceChildren();
+      $("status").textContent = "";
+      for (const h of rows) {
+        const b = make("button"),
+          top = make("div", "", "row");
+        const status = decisions.get(h);
+        top.append(
+          make("span", "P" + h.priority, "tag p" + h.priority),
+          make("b", nameOf(h.kind)),
+          make("span", status === "fix" ? tr("返修", "Fix") : status ? tr("保留", "Keep") : "", "choice"),
+        );
+        b.append(
+          top,
+          make(
+            "time",
+            `${range(h)}  ·  ${h.start_time.startsWith("00:") ? h.start_time.slice(3) : h.start_time}`,
+          ),
+        );
+        b.setAttribute("aria-current", h === current);
+        b.onclick = () => go(h);
+        $("queue").append(b);
+        const mark = make("button");
+        mark.title = range(h);
+        mark.setAttribute("aria-label", mark.title);
+        mark.setAttribute("aria-current", h === current);
+        mark.style.left = `min(${(h.start / data.frames) * 100}%, 100% - 4px)`;
+        mark.style.width = ((h.end - h.start) / data.frames) * 100 + "%";
+        mark.onclick = b.onclick;
+        $("scale").append(mark);
+      }
+      const h = current;
+      $("empty").hidden = !!h;
+      $("detail").hidden = !h;
+      if (!h) return;
+      $("heading").textContent = nameOf(h.kind);
+      $("span").textContent = range(h);
+      $("timing").textContent = h.start_time + " → " + h.end_time;
+      $("reason").textContent = {
+        black: () =>
+          tr(
+            `区间内最高平均亮度 ${pct(h.score)}。先检查是否为刻意的黑场或淡出。`,
+            `Peak mean luma ${pct(h.score)}. Check for intentional black or fades.`,
+          ),
+        flash: () =>
+          tr(
+            `两次跳变至少 ${pct(h.score)}，前后画面仅差 ${pct(h.recovery)}。检查是否为有意闪光。`,
+            `Two jumps of at least ${pct(h.score)}; neighbors differ by ${pct(h.recovery)}. Check for intentional flashes.`,
+          ),
+        hold: () =>
+          tr(
+            `与前帧连续近似 ${h.end - h.start} 帧，最大相邻差 ${pct(h.score)}。首张画面不计入返修。`,
+            `${h.end - h.start} near-repeats, max adjacent difference ${pct(h.score)}. The original anchor is protected.`,
+          ),
+      }[h.kind]();
+      $("frames").replaceChildren();
+      for (const prefix of data.reference ? ["", "B"] : [""]) {
+        const strip = make("div", "", "strip");
+        $("frames").append(
+          make(
+            "div",
+            prefix ? tr("B   /   修订版", "B   /   Revision") : tr("A   /   原片", "A   /   Original"),
+            "stripTitle",
+          ),
+          strip,
+        );
+        h.context.forEach((n, i) => {
+          const f = make("figure"),
+            box = make(n === null ? "div" : "button", "", "still"),
+            cap = make("figcaption");
+          if (n === null) {
+            box.textContent = tr("已到片界", "Clip boundary");
+          } else {
+            const img = make("img");
+            img.src = "data:image/jpeg;base64," + data.images[prefix + n];
+            img.alt = (prefix || "A") + " #" + n;
+            box.append(img);
+            box.onclick = () => {
+              let side = prefix;
+              function show() {
+                $("large").src = "data:image/jpeg;base64," + data.images[side + n];
+                $("large").alt = $("caption").textContent = (side || "A") + "  /  #" + n;
+              }
+              $("swap").hidden = !data.reference;
+              $("swap").onclick = () => {
+                side = side ? "" : "B";
+                show();
+              };
+              show();
+              $("zoom").showModal();
+            };
+          }
+          cap.append(
+            make("span", [tr("前一帧", "Before"), tr("候选帧", "Focus"), tr("后一帧", "After")][i]),
+            make("code", n === null ? "—" : "#" + n),
+          );
+          f.append(box, cap);
+          strip.append(f);
+        });
+      }
+      const loc = h.location,
+        s = loc.shot,
+        c = loc.nearest_cue;
+      $("facts").replaceChildren();
+      const facts = [
+        [tr("焦点位置", "Focus"), `#${loc.frame}   /   ${loc.time}`],
+        [
+          tr("镜头 · 局部帧", "Shot · local frame"),
+          s
+            ? `${s.id}  /  #${s.local_frame}`
+            : loc.chapter
+              ? `${tr("章节", "Chapter")} ${loc.chapter.index}  ${loc.chapter.title}`
+              : tr("未映射", "Unmapped"),
+        ],
+        [
+          tr("素材位置", "Source position"),
+          s
+            ? `${s.source}  /  ${s.source_q}`
+            : tr("无镜头映射", "No source map") +
+              (c ? ` · ${tr("最近标记", "Nearest cue")} ${c.id} #${c.frame}` : ""),
+        ],
+      ];
+      for (const [title, value] of facts) {
+        const d = make("div");
+        d.append(make("small", title), make("b", value));
+        $("facts").append(d);
+      }
+      for (const k of ["fix", "keep"]) $(k).setAttribute("aria-pressed", decisions.get(h) === k);
+      const total = items.filter((x) => decisions.get(x) === "fix").length;
+      $("export").textContent = tr("导出返修单", "Export ticket") + `  (${total})`;
+      $("export").disabled = !total;
+      $("prev").disabled = h === rows[0];
+      $("next").disabled = h === rows[rows.length - 1];
+    }
+    function save(filename, value) {
+      const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
+        a = make("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      $("status").textContent = tr("已请求下载：", "Download requested: ") + filename;
+    }
+    $("selection").onclick = () => save("selection-" + current.location.frame + ".json", current.selection);
+    $("export").onclick = () => {
+      const targets = items
+        .filter((x) => decisions.get(x) === "fix")
+        .map(({ start, end }) => ({ start, end }))
+        .sort((a, b) => a.start - b.start);
+      save("repair-" + data.audit_id + ".json", {
+        version: 1,
+        source: data.source,
+        audit_id: data.audit_id,
+        targets,
+      });
+    };
+    for (const k of ["fix", "keep"])
+      $(k).onclick = () => {
+        if (decisions.get(current) === k) decisions.delete(current);
+        else decisions.set(current, k);
+        render();
+      };
+    $("prev").onclick = () => go(rows[rows.indexOf(current) - 1]);
+    $("next").onclick = () => go(rows[rows.indexOf(current) + 1]);
+    $("lang").onclick = () => {
+      en = !en;
+      labels();
+    };
+    for (const id of ["kind", "priority", "search"]) $(id).oninput = filter;
+    $("close").onclick = () => $("zoom").close();
+    document.onkeydown = (e) => {
+      if ($("zoom").open) return;
+      if (!current || e.target.matches("input,select") || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
+        e.preventDefault();
+        $(e.key === "ArrowRight" ? "next" : "prev").click();
+      }
+    };
+    labels();
+  </script>
+</html>

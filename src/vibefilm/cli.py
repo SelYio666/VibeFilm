@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from . import __version__
 from .media import read_json
-from .spec import Batch, Notes, Project, Selection
+from .spec import Batch, Notes, Project, Repair, Selection
 from .workflow import Workflow, parse_config
 
 
@@ -29,10 +29,23 @@ def cli():
     sub.add_parser("validate", help="validate project config only")
     sub.add_parser("serve", help="start the optional MCP server over stdio")
     sub.add_parser("doctor", help="report versions of local dependencies")
-    sub.add_parser("schema").add_argument("kind", choices=["project", "selection", "notes", "batch"])
+    sub.add_parser("schema").add_argument(
+        "kind", choices=["project", "selection", "notes", "batch", "repair"]
+    )
     batch = sub.add_parser("batch", help="plan a named batch; pass --execute PLAN_ID to export")
     batch.add_argument("job", type=Path)
     batch.add_argument("--execute", metavar="PLAN_ID")
+    audit = sub.add_parser("audit", help="find visual candidates, optionally build an offline page")
+    audit.add_argument("--kind", choices=["all", "black", "hold", "flash"], default="all")
+    audit.add_argument("--report", action="store_true")
+    audit.add_argument(
+        "--compare", action="store_true", help="include time-matched revision B in the report"
+    )
+    audit.add_argument("--offset", type=int, default=0)
+    audit.add_argument("--limit", type=int, default=12)
+    sub.add_parser("locate").add_argument("frame", type=int)
+    for name in ("repair-plan", "verify"):
+        sub.add_parser(name).add_argument("ticket", type=Path)
     m = sub.add_parser("markers")
     m.add_argument("kind", choices=["cuts", "chapters", "cues"])
     m.add_argument("--query", help="Search cue IDs or text, including SRT entries")
@@ -78,9 +91,13 @@ def dispatch(a):
                 report[name] = None
         return report
     if a.action == "schema":
-        return {"project": Project, "selection": Selection, "notes": Notes, "batch": Batch}[
-            a.kind
-        ].model_json_schema()
+        return {
+            "project": Project,
+            "selection": Selection,
+            "notes": Notes,
+            "batch": Batch,
+            "repair": Repair,
+        }[a.kind].model_json_schema()
     if a.action == "init":
         from .media import local
 
@@ -120,6 +137,13 @@ def dispatch(a):
         return w.batch(read_json(a.job), a.execute)
     if a.action == "inspect":
         return w.summary()
+    if a.action == "audit":
+        return w.audit(a.offset, a.limit, a.kind, a.report, a.compare)
+    if a.action == "locate":
+        return w.locate(a.frame)
+    if a.action in ("repair-plan", "verify"):
+        ticket = read_json(a.ticket)
+        return w.verify(ticket) if a.action == "verify" else w.repair_plan(ticket)
     if a.action == "markers":
         return w.markers(a.kind, a.offset, a.limit, a.query)
     if a.action == "chunks":
