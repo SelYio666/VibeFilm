@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibecoding-film-workflow"
+version = "0.1.0"
+description = "Local frame-level film review workflow for agents and human editors"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["av>=18,<19", "Pillow>=10,<14", "pydantic>=2.10,<3"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.18,<2"]
+dev = ["pytest>=8", "ruff>=0.12", "build>=1", "jsonschema>=4.20"]
+
+[project.scripts]
+vibefilm = "vibefilm.cli:main"
+
+[tool.setuptools.package-data]
+vibefilm = ["viewer.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "examples"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

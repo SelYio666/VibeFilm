@@ -1,0 +1,23 @@
+# Contributing
+
+Python 3.11+ · Use a virtual environment. From the repository root:
+
+```sh
+python -m pip install -e ".[dev,mcp]"
+python tools/export_schemas.py
+ruff check .
+ruff format --check .
+python -m pytest -q
+python -m build --wheel
+```
+
+- Add a small deterministic regression case for time mapping, image selection or transport changes. Use the original geometric generator in `examples/`, not real footage. `tests/test_mcp.py` starts a local stdio client and server; without the extra it skips. The browser is not required for pytest.
+- Manual viewer check: generate the demo; export `--cue contact --profile pair`; disconnect the browser from the network. Test desktop and narrow layouts, switching languages and A/B, pressing arrows and F, jumping to #24 and trying an absent frame. Type a note, download the JSON and run `handoff`. Confirm it points to #24. Keep path and metadata changes out of screenshots.
+- Keep validation in `spec.py`, frame math in `media.py`, export and cost policies in `workflow.py`, and transports thin. If the wire format changes, update the protocol docs, schemas and version policy together. Never use shell commands from project metadata. When filing a bug, include `doctor`, a synthetic reproduction and expected vs actual frame numbers, not private files.
+
+## Release checklist
+
+1. Check the package/repository name and intended license. Ensure you have rights to publish every file, including screenshots, and check third-party codec or model terms separately. Do not redistribute dependencies or weights by default.
+2. Stage **only this source directory**, inspect `git status --short` and `git diff --cached --stat`. Verify absence of private project data, paths, local credentials, environments and runtime caches. `.gitignore` is not a substitute for inspection.
+3. Align the version in `pyproject.toml` and `src/vibefilm/__init__.py`. Build a wheel; test it outside the checkout. Check the packaged HTML, sample CLI, MCP handshake and batch plan on Windows and Linux. Wait for the target CI jobs before tagging a public release.
+4. Publish the source and approved checksums through the maintainer's own account. Use the original generated example for the release demo. Publishing is never part of running the workflow.

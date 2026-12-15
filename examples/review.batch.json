@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "max_images": 32,
+  "max_pixels": 12000000,
+  "jobs": {
+    "contact": {"cue": "contact", "profile": "pair"},
+    "transition": {"cut": 0, "radius": 3},
+    "tail": {"start": 89, "end": 96, "step": 2}
+  }
+}

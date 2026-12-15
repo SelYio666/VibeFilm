@@ -1,0 +1,58 @@
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from make_demo import demo
+
+from vibefilm.media import read_json, write_json
+
+
+def test_stdio(tmp_path):
+    pytest.importorskip("mcp")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    p = demo(tmp_path)
+
+    async def exercise():
+        env = os.environ | {
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+            "PYTHONUTF8": "1",
+        }
+        proc = StdioServerParameters(
+            command=sys.executable, args=["-m", "vibefilm", "-p", str(p), "serve"], env=env
+        )
+        async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
+            await client.initialize()
+            tools = await client.list_tools()
+            assert len(tools.tools) == 7
+
+            async def call(name, **data):
+                result = await client.call_tool("film_" + name, data)
+                assert not result.isError, result
+                return result.structuredContent
+
+            meta = await call("inspect")
+            assert meta["frames"] == 96
+            assert (await call("chunks", size=24))["total"] == 4
+            assert (await call("markers", kind="cues", query="ring"))["total"] == 1
+            args = {"selection": {"frame": 24, "profile": "pair"}}
+            plan = await call("plan", **args)
+            review = await call("review", **args)
+            assert plan["focus"] == 24 and plan["run_id"] == review["run_id"]
+            packet = {
+                "version": 1,
+                "source": meta["source"],
+                "run_id": review["run_id"],
+                "notes": [{"frame": 23, "text": "hold"}],
+            }
+            assert (await call("handoff", notes=packet))["items"][0]["frame"] == 23
+            assert (await client.call_tool("film_plan", {"selection": {"frame": -1}})).isError
+            preview = await client.call_tool("film_preview", {"frame": 24})
+            assert preview.content[0].type == "image" and preview.content[0].mimeType == "image/jpeg"
+            write_json(p, read_json(p) | {"allow_preview": False})
+            assert (await client.call_tool("film_preview", {"frame": 24})).isError
+
+    asyncio.run(asyncio.wait_for(exercise(), 60))

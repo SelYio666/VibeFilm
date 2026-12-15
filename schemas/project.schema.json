@@ -1,0 +1,388 @@
+{
+  "$defs": {
+    "Cue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "pattern": "^(?:\\d{1,5}:)?(?:\\d{1,5}:)?\\d{1,7}(?:\\.\\d{1,9})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Cue",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_frames": {
+          "default": 48,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Max Frames",
+          "type": "integer"
+        },
+        "max_pixels": {
+          "default": 64000000,
+          "maximum": 250000000,
+          "minimum": 100000,
+          "title": "Max Pixels",
+          "type": "integer"
+        },
+        "max_index_frames": {
+          "default": 300000,
+          "maximum": 2000000,
+          "minimum": 1,
+          "title": "Max Index Frames",
+          "type": "integer"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "Options": {
+      "additionalProperties": false,
+      "description": "Profile override. Only explicitly supplied keys are applied.",
+      "properties": {
+        "radius": {
+          "default": 3,
+          "maximum": 150,
+          "minimum": 0,
+          "title": "Radius",
+          "type": "integer"
+        },
+        "step": {
+          "default": 1,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        },
+        "width": {
+          "default": 800,
+          "maximum": 3840,
+          "minimum": 120,
+          "title": "Width",
+          "type": "integer"
+        },
+        "format": {
+          "default": "jpg",
+          "enum": [
+            "jpg",
+            "png"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "quality": {
+          "default": 90,
+          "maximum": 100,
+          "minimum": 40,
+          "title": "Quality",
+          "type": "integer"
+        },
+        "columns": {
+          "default": 4,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "sheet": {
+          "default": true,
+          "title": "Sheet",
+          "type": "boolean"
+        },
+        "viewer": {
+          "default": true,
+          "title": "Viewer",
+          "type": "boolean"
+        },
+        "language": {
+          "default": "zh",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "compare": {
+          "default": "off",
+          "enum": [
+            "off",
+            "time",
+            "frame"
+          ],
+          "title": "Compare",
+          "type": "string"
+        },
+        "offset_ms": {
+          "default": 0,
+          "maximum": 86400000,
+          "minimum": -86400000,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "default": 48000,
+          "maximum": 384000,
+          "minimum": 8000,
+          "title": "Sample Rate",
+          "type": "integer"
+        }
+      },
+      "title": "Options",
+      "type": "object"
+    },
+    "Scan": {
+      "additionalProperties": false,
+      "properties": {
+        "cuts": {
+          "default": true,
+          "title": "Cuts",
+          "type": "boolean"
+        },
+        "threshold": {
+          "default": 0.2,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "min_gap": {
+          "default": 10,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Min Gap",
+          "type": "integer"
+        },
+        "hash_on_read": {
+          "default": false,
+          "title": "Hash On Read",
+          "type": "boolean"
+        }
+      },
+      "title": "Scan",
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "radius": {
+          "default": 3,
+          "maximum": 150,
+          "minimum": 0,
+          "title": "Radius",
+          "type": "integer"
+        },
+        "step": {
+          "default": 1,
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        },
+        "width": {
+          "default": 800,
+          "maximum": 3840,
+          "minimum": 120,
+          "title": "Width",
+          "type": "integer"
+        },
+        "format": {
+          "default": "jpg",
+          "enum": [
+            "jpg",
+            "png"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "quality": {
+          "default": 90,
+          "maximum": 100,
+          "minimum": 40,
+          "title": "Quality",
+          "type": "integer"
+        },
+        "columns": {
+          "default": 4,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "sheet": {
+          "default": true,
+          "title": "Sheet",
+          "type": "boolean"
+        },
+        "viewer": {
+          "default": true,
+          "title": "Viewer",
+          "type": "boolean"
+        },
+        "language": {
+          "default": "zh",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "compare": {
+          "default": "off",
+          "enum": [
+            "off",
+            "time",
+            "frame"
+          ],
+          "title": "Compare",
+          "type": "string"
+        },
+        "offset_ms": {
+          "default": 0,
+          "maximum": 86400000,
+          "minimum": -86400000,
+          "title": "Offset Ms",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "default": 48000,
+          "maximum": 384000,
+          "minimum": 8000,
+          "title": "Sample Rate",
+          "type": "integer"
+        }
+      },
+      "title": "Settings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "title": {
+      "default": "VibeFilm",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "video": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "title": "Video",
+      "type": "string"
+    },
+    "allow_preview": {
+      "default": false,
+      "title": "Allow Preview",
+      "type": "boolean"
+    },
+    "subtitles": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subtitles"
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference"
+    },
+    "cues": {
+      "items": {
+        "$ref": "#/$defs/Cue"
+      },
+      "maxItems": 5000,
+      "title": "Cues",
+      "type": "array"
+    },
+    "scan": {
+      "$ref": "#/$defs/Scan"
+    },
+    "defaults": {
+      "$ref": "#/$defs/Settings"
+    },
+    "profiles": {
+      "maxProperties": 32,
+      "patternProperties": {
+        "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+          "$ref": "#/$defs/Options"
+        }
+      },
+      "title": "Profiles",
+      "type": "object"
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits"
+    }
+  },
+  "required": [
+    "version",
+    "video"
+  ],
+  "title": "Project",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

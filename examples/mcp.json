@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "vibefilm": {
+      "command": "/ABSOLUTE/PATH/TO/venv/bin/python",
+      "args": ["-m", "vibefilm", "-p", "/ABSOLUTE/PATH/TO/vibefilm.json", "serve"]
+    }
+  }
+}

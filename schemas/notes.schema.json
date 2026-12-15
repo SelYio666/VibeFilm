@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Frame",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame",
+        "text"
+      ],
+      "title": "Note",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "source": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[0-9a-f]{24}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "$ref": "#/$defs/Note"
+      },
+      "maxItems": 300,
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "source",
+    "run_id",
+    "notes"
+  ],
+  "title": "Notes",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

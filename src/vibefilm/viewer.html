@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>VibeFilm • Review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101317;
+      color: #edeeee;
+      font:
+        15px/1.55 system-ui,
+        "Microsoft YaHei",
+        sans-serif;
+      --accent: #c7ee93;
+      --muted: #a6b0bd;
+      --stroke: #30363d;
+    }
+    header,
+    main,
+    footer {
+      width: min(1500px, 94%);
+      margin: auto;
+    }
+    header,
+    .row,
+    .transport,
+    .identity,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--stroke);
+    }
+    strong {
+      font-size: 20px;
+      letter-spacing: -0.6px;
+    }
+    .logo {
+      display: inline-flex;
+      gap: 4px;
+      transform: skew(-14deg);
+      padding: 0 4px;
+    }
+    .logo i {
+      display: block;
+      background: var(--accent);
+      height: 19px;
+      width: 6px;
+    }
+    .logo i:first-child {
+      height: 12px;
+      align-self: flex-end;
+    }
+    button,
+    select,
+    textarea,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      border: 1px solid #3b434d;
+      background: #20262d;
+      border-radius: 6px;
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    button:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    #export {
+      background: var(--accent);
+      color: #172813;
+      font-weight: 650;
+    }
+    select {
+      max-width: 100%;
+    }
+    .muted,
+    small {
+      color: var(--muted);
+    }
+    .mono,
+    .tag,
+    dt,
+    dd,
+    #seek,
+    .stamp,
+    .chip,
+    footer {
+      font-family: ui-monospace, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .chip {
+      font-size: 12px;
+      color: #c7ee93;
+      letter-spacing: 0.1em;
+    }
+    h1 {
+      font-size: 20px;
+      line-height: 1.35;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    main {
+      padding: 19px 0 6px;
+    }
+    .row {
+      justify-content: space-between;
+    }
+    .title {
+      margin-bottom: 16px;
+    }
+    .desk {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 286px;
+      gap: 20px;
+    }
+    #stage {
+      display: flex;
+      align-items: stretch;
+      gap: 3px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #08090c;
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+      position: relative;
+      flex: 1;
+      display: grid;
+      align-items: center;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 65vh;
+      object-fit: contain;
+    }
+    #stage[data-mode="both"] figure img {
+      max-height: 49vh;
+    }
+    .tag {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      border-radius: 4px;
+      background: #14181dda;
+      padding: 2px 8px;
+      color: #fff;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    #stage[data-mode="both"] {
+      min-height: 320px;
+    }
+    .transport {
+      margin: 13px 0;
+      justify-content: space-between;
+    }
+    .transport button {
+      padding: 6px 14px;
+    }
+    #seek {
+      accent-color: var(--accent);
+      width: 100%;
+      margin: 2px 0;
+      cursor: pointer;
+    }
+    #frame {
+      font-size: 22px;
+      line-height: 1.4;
+      color: var(--accent);
+    }
+    .stamp {
+      font-size: 16px;
+    }
+    .rail {
+      padding: 0 0 16px;
+      display: flex;
+      gap: 8px;
+      overflow: auto;
+      scrollbar-color: #3c454c #15191d;
+    }
+    .rail button {
+      width: 123px;
+      flex: none;
+      padding: 3px 3px 5px;
+      background: transparent;
+      position: relative;
+    }
+    .rail img {
+      display: block;
+      object-fit: contain;
+      width: 100%;
+      height: 64px;
+      background: #06080a;
+      margin-bottom: 5px;
+    }
+    .rail .mono {
+      font-size: 12px;
+    }
+    .rail button[aria-current="true"] {
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      padding: 2px 2px 4px;
+    }
+    .flag:after {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ffd078;
+      border: 1px solid #15191d;
+    }
+    aside {
+      border: 1px solid var(--stroke);
+      background: #171c21;
+      padding: 16px;
+      border-radius: 10px;
+    }
+    dl {
+      margin: 14px 0;
+      border-block: 1px solid var(--stroke);
+      padding: 12px 0;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 7px;
+      font-size: 13px;
+    }
+    dt {
+      color: var(--muted);
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    textarea {
+      display: block;
+      resize: vertical;
+      width: 100%;
+      height: 100px;
+      padding: 11px;
+      margin: 9px 0;
+      border: 1px solid #404853;
+      background: #101418;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    #notes button {
+      padding: 5px 7px;
+      margin: 4px 4px 0 0;
+      font:
+        12px Consolas,
+        monospace;
+      color: #ffdb91;
+    }
+    #notes {
+      max-height: 120px;
+      overflow: auto;
+    }
+    .help {
+      font-size: 13px;
+      margin-top: 9px;
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 0 24px;
+      border-top: 1px solid var(--stroke);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #counter {
+      font-size: 13px;
+    }
+    .ellipsis {
+      overflow-wrap: anywhere;
+    }
+    .identity {
+      gap: 8px;
+    }
+    .headline {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #focus {
+      color: #c7ee93;
+    }
+    .tools {
+      gap: 6px;
+    }
+    .label {
+      font-weight: 600;
+    }
+    #meta {
+      overflow-wrap: anywhere;
+    }
+    #legend {
+      margin-top: 14px;
+      display: block;
+    }
+    @media (max-width: 890px) {
+      .desk {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+      header {
+        padding: 12px 0;
+      }
+      .title {
+        margin-bottom: 11px;
+      }
+      #stage[data-mode="both"] {
+        min-height: 0;
+        flex-direction: column;
+      }
+      .rail button {
+        width: 96px;
+      }
+      .rail img {
+        height: 51px;
+      }
+      .transport {
+        gap: 5px;
+      }
+      .transport button {
+        padding: 5px 9px;
+      }
+      h1 {
+        font-size: 17px;
+      }
+      #frame {
+        font-size: 19px;
+      }
+      .chip {
+        display: none;
+      }
+      aside {
+        margin-bottom: 12px;
+      }
+      #export {
+        padding: 7px 10px;
+      }
+      footer {
+        line-height: 1.8;
+      }
+      .stamp {
+        font-size: 14px;
+      }
+    }
+    #jump {
+      width: 110px;
+      background: #101418;
+      border: 1px solid var(--stroke);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+    #jump[aria-invalid="true"] {
+      border-color: #ffd078;
+    }
+    #jumpHint {
+      display: block;
+      color: #ffd078;
+    }
+    #jumpHint:empty {
+      display: none;
+    }
+    .jumpRow {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #go {
+      font-size: 13px;
+      padding: 5px 10px;
+    }
+  </style>
+  <header>
+    <div class="identity">
+      <span class="logo">
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
+      <strong>VibeFilm</strong>
+      <span class="chip">/ FRAME REVIEW</span>
+    </div>
+    <div class="tools">
+      <select id="lang" aria-label="Language">
+        <option value="zh">中文</option>
+        <option value="en">English</option>
+      </select>
+      <button id="export"></button>
+    </div>
+  </header>
+  <main>
+    <div class="row title">
+      <div class="headline">
+        <h1 id="title"></h1>
+        <small class="mono" id="meta"></small>
+      </div>
+      <select aria-label="View" id="mode">
+        <option value="a">A</option>
+        <option value="b">B</option>
+        <option value="both">A + B</option>
+      </select>
+    </div>
+    <div class="desk">
+      <div style="min-width: 0">
+        <div id="stage">
+          <figure id="A">
+            <img alt="Frame A" id="ia" />
+            <span class="tag" id="la"></span>
+          </figure>
+          <figure id="B">
+            <img alt="Frame B" id="ib" />
+            <span class="tag" id="lb"></span>
+          </figure>
+        </div>
+        <div class="transport">
+          <div class="tools">
+            <button id="prev" aria-label="Previous">←</button>
+            <button id="focus"></button>
+            <button id="next" aria-label="Next">→</button>
+          </div>
+          <span class="stamp" id="stamp"></span>
+          <span id="position" class="mono muted"></span>
+        </div>
+        <input type="range" min="0" value="0" id="seek" aria-label="Frame index" />
+        <div class="rail" id="rail"></div>
+      </div>
+      <aside>
+        <div class="row">
+          <span id="frame" class="mono"></span>
+          <span id="counter" class="muted"></span>
+        </div>
+        <div class="jumpRow">
+          <input type="number" step="1" min="0" id="jump" aria-label="Frame number" />
+          <button id="go"></button>
+        </div>
+        <small id="jumpHint" role="status"></small>
+        <dl>
+          <dt>PTS</dt>
+          <dd id="pts"></dd>
+          <dt id="tb"></dt>
+          <dd id="base"></dd>
+          <dt id="where"></dt>
+          <dd id="exact"></dd>
+          <dt id="sr"></dt>
+          <dd id="sample"></dd>
+          <dt id="kf"></dt>
+          <dd id="key"></dd>
+        </dl>
+        <label class="label" id="label" for="memo"></label>
+        <textarea id="memo" maxlength="2048"></textarea>
+        <small id="hint"></small>
+        <div id="notes"></div>
+        <small id="legend"></small>
+      </aside>
+    </div>
+  </main>
+  <footer>
+    <span id="help"></span>
+    <span id="hash"></span>
+  </footer>
+  <script type="application/json" id="payload">
+    @@DATA@@
+  </script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      data = JSON.parse($("payload").textContent),
+      frames = data.frames;
+    let idx = frames.findIndex((x) => x.frame === data.focus),
+      notes = new Map(),
+      lang = data.options.language,
+      dirty = false;
+    const t = (z, en) => (lang === "zh" ? z : en),
+      put = (id, value) => ($(id).textContent = value);
+    $("lang").value = lang;
+    $("mode").hidden = !data.reference;
+    $("mode").value = data.reference ? "both" : "a";
+    $("seek").max = frames.length - 1;
+    put("title", data.title);
+    put("hash", "RUN  " + data.run_id);
+    function move(i) {
+      idx = Math.max(0, Math.min(frames.length - 1, i));
+      render();
+    }
+    function updateNotes() {
+      $("notes").replaceChildren();
+      put("counter", t(`批注 ${notes.size}`, `${notes.size} notes`));
+      for (const n of [...notes.keys()].sort((a, b) => a - b)) {
+        const btn = document.createElement("button");
+        btn.textContent = "#" + n;
+        btn.onclick = () => move(frames.findIndex((f) => f.frame === n));
+        $("notes").append(btn);
+      }
+      for (const [i, e] of [...$("rail").children].entries())
+        e.classList.toggle("flag", notes.has(frames[i].frame));
+    }
+    function render() {
+      const f = frames[idx],
+        m = $("mode").value;
+      $("stage").dataset.mode = m;
+      $("A").hidden = m === "b";
+      $("B").hidden = m === "a";
+      $("ia").src = data.images[f.file];
+      put("la", "A  #" + f.frame);
+      if (f.reference) {
+        $("ib").src = data.images[f.reference.file];
+        put("lb", "B  #" + f.reference.frame + "  " + f.reference.time);
+      }
+      $("prev").disabled = idx === 0;
+      $("next").disabled = idx === frames.length - 1;
+      $("seek").value = idx;
+      put("stamp", f.time);
+      put("frame", "#" + f.frame);
+      put("position", `${idx + 1} / ${frames.length}`);
+      put("pts", f.pts);
+      put("base", f.time_base);
+      put("exact", f.time_q + " s");
+      put("key", f.keyframe ? t("是", "Yes") : t("否", "No"));
+      put("sample", f.sample);
+      $("memo").value = notes.get(f.frame) || "";
+      $("jump").value = f.frame;
+      $("jump").removeAttribute("aria-invalid");
+      put("jumpHint", "");
+      const bar = $("rail");
+      for (const [j, b] of [...bar.children].entries()) b.setAttribute("aria-current", idx === j);
+      const b = bar.children[idx];
+      bar.scrollLeft +=
+        b.getBoundingClientRect().left -
+        bar.getBoundingClientRect().left -
+        bar.clientWidth / 2 +
+        b.offsetWidth / 2;
+      updateNotes();
+    }
+    $("go").onclick = () => {
+      const n = $("jump").valueAsNumber,
+        target = frames.findIndex((x) => x.frame === n);
+      if (target < 0) {
+        put("jumpHint", t("此帧未收入本组，请重新取帧。", "Not in this selection. Request a new window."));
+        $("jump").setAttribute("aria-invalid", "true");
+        return;
+      }
+      move(target);
+      $("go").focus();
+    };
+    $("jump").onkeydown = (e) => {
+      if (e.key === "Enter") $("go").click();
+    };
+    function labels() {
+      put("go", t("跳到帧", "Go to frame"));
+      document.documentElement.lang = lang;
+      put("export", t("导出批注", "Export notes"));
+      put("tb", t("时间基", "Time base"));
+      put("where", t("相对时间", "Relative time"));
+      put("sr", t("样本", "Sample") + " @" + data.options.sample_rate);
+      put("kf", t("关键帧", "Keyframe"));
+      put("label", t("当前帧批注 · A", "Frame note · A"));
+      put("focus", t("定位帧", "Focus") + " #" + data.focus);
+      put(
+        "hint",
+        t("批注只保存在本页内存，请在关闭前导出 JSON。", "Temporary notes. Export JSON before closing."),
+      );
+      put(
+        "meta",
+        t("步长 ", "Step ") + data.options.step + (data.clipped ? t(" · 边缘已截短", " · edge clipped") : ""),
+      );
+      put(
+        "legend",
+        t(
+          "从 0 开始计帧。时间码显示到毫秒，样本从首个画面起算。",
+          "Zero-based frames. Samples relative to first video frame. Milliseconds rounded.",
+        ),
+      );
+      put(
+        "help",
+        t(
+          "← → 浏览选帧　·　Home / End 首尾　·　F 定位　·　N 批注",
+          "← → browse   /   Home · End   /   F focus   /   N note",
+        ),
+      );
+      $("memo").placeholder = t("描述位置、问题和希望保留的部分…", "What should change? What must stay?");
+      render();
+    }
+    for (const [i, f] of frames.entries()) {
+      const b = document.createElement("button"),
+        img = document.createElement("img"),
+        tag = document.createElement("span");
+      img.src = data.images[f.file];
+      img.alt = "";
+      tag.textContent = "#" + f.frame;
+      tag.className = "mono";
+      b.append(img, tag);
+      b.onclick = () => move(i);
+      $("rail").append(b);
+    }
+    $("prev").onclick = () => move(idx - 1);
+    $("next").onclick = () => move(idx + 1);
+    $("focus").onclick = () => move(frames.findIndex((f) => f.frame === data.focus));
+    $("seek").oninput = (e) => move(+e.target.value);
+    $("lang").onchange = (e) => {
+      lang = e.target.value;
+      labels();
+    };
+    $("mode").onchange = render;
+    $("memo").oninput = () => {
+      const n = frames[idx].frame,
+        x = $("memo").value;
+      dirty = true;
+      if (x.trim()) notes.set(n, x);
+      else notes.delete(n);
+      updateNotes();
+    };
+    document.addEventListener("keydown", (e) => {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.isComposing ||
+        /TEXTAREA|SELECT|INPUT/.test(e.target.tagName)
+      )
+        return;
+      const actions = {
+        ArrowLeft: () => move(idx - 1),
+        ArrowRight: () => move(idx + 1),
+        Home: () => move(0),
+        End: () => move(frames.length - 1),
+        f: () => $("focus").click(),
+        n: () => $("memo").focus(),
+      };
+      if (Object.hasOwn(actions, e.key)) {
+        e.preventDefault();
+        actions[e.key]();
+      }
+    });
+    $("export").onclick = () => {
+      const obj = {
+        version: 1,
+        source: data.source,
+        run_id: data.run_id,
+        notes: [...notes].sort((a, b) => a[0] - b[0]).map(([frame, text]) => ({ frame, text })),
+      };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+      a.download = "notes-" + data.run_id + ".json";
+      a.click();
+      dirty = false;
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    };
+    window.addEventListener("beforeunload", (e) => {
+      if (dirty && notes.size) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    });
+    labels();
+  </script>
+</html>
