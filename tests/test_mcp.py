@@ -27,7 +27,7 @@ def test_stdio(tmp_path):
         async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
             await client.initialize()
             tools = await client.list_tools()
-            assert len(tools.tools) == 11
+            assert len(tools.tools) == 14
 
             async def call(name, **data):
                 result = await client.call_tool("film_" + name, data)
@@ -36,6 +36,13 @@ def test_stdio(tmp_path):
 
             meta = await call("inspect")
             assert meta["frames"] == 96
+            assert (await call("shots"))["unmapped_frames"] == 96
+            sound = await call("sound_audit", track="hit", against="late", report=True)
+            assert sound["delay"]["b_later_ms"] == 125 and "clips" not in sound
+            assert "sound.html" in sound["artifacts"]
+            task = {k: sound[k] for k in ("version", "source", "track", "sound_id", "window")}
+            task["targets"] = [dict(start=24, end=25)]
+            assert not (await call("sound_verify", ticket=task, against="mix"))["passed"]
             audit = await call("audit", report=True)
             assert "images" not in audit and "audit.html" in audit["artifacts"]
             assert (await call("locate", frame=24))["shot"] is None

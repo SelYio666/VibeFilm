@@ -420,6 +420,34 @@
       "title": "Shot",
       "type": "object"
     },
+    "SoundSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "quiet_db": {
+          "default": -54,
+          "maximum": -12,
+          "minimum": -96,
+          "title": "Quiet Db",
+          "type": "number"
+        },
+        "quiet_ms": {
+          "default": 200,
+          "maximum": 30000,
+          "minimum": 20,
+          "title": "Quiet Ms",
+          "type": "integer"
+        },
+        "jump": {
+          "default": 0.65,
+          "exclusiveMinimum": 0,
+          "maximum": 2,
+          "title": "Jump",
+          "type": "number"
+        }
+      },
+      "title": "SoundSettings",
+      "type": "object"
+    },
     "Span": {
       "additionalProperties": false,
       "properties": {
@@ -583,6 +611,23 @@
       "maxItems": 5000,
       "title": "Cues",
       "type": "array"
+    },
+    "timeline": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timeline"
+    },
+    "sound": {
+      "$ref": "#/$defs/SoundSettings"
     },
     "shots": {
       "items": {

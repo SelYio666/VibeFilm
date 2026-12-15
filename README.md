@@ -2,7 +2,7 @@
 
 **把「大概在六分零六秒」变成一组可核对、可批注、能让 Agent 回到原位的帧。**
 
-A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. No AI service, account or API key required by the core.
+A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. Import a flat OTIO picture track, audition audio events and verify a PCM revision. No AI service, account or API key required by the core.
 
 ![Two versions of the original Orbit test clip: at frame 24 A is centered and B is one frame late.](docs/orbit.png)
 
@@ -25,6 +25,21 @@ Use `python -m pip install .` for core only. `python -m vibefilm` works in place
 1. 从最后一条 JSON 的 `result.artifacts["review.html"]` 取路径，**以配置所在目录为基准**打开。上例在 `demo/.vibefilm/reviews/<run_id>/`。单个 HTML 就能离线查看，切换中英文、A/B 或并排，左右方向键切换已选帧，`F` 回定位帧，`N` 记批注。
 2. 在 #24 写一句「B 晚了一帧，保持 A 不动」，点 **导出批注**。关闭或刷新前需导出。把下载的 JSON 路径传给 `vibefilm -p demo/vibefilm.json handoff notes.json`。返回的 `items[].selection` 可直接交给下轮 `plan`。保留原项目和对应的 `.vibefilm/reviews`，否则不能回传。
 3. 还可以看 `sheet.jpg` 总览、`frames.csv` 或 `manifest.json`，后两者用于核验时间与源版本。预览图不是无损母版。
+
+## 0.4 · 听一段，找到源镜头，核对修改范围
+
+![Pulse: two synchronized waveforms with a 250 ms dropout and a single jump in A.](docs/pulse.png)
+
+```sh
+python examples/sound_demo.py demo/pulse
+vibefilm -p demo/pulse/vibefilm.json shots
+vibefilm -p demo/pulse/vibefilm.json sound-audit original --against repaired --report
+vibefilm -p demo/pulse/vibefilm.json sound-verify demo/pulse/ticket.json --against repaired
+```
+
+第一条会生成 4 秒原创样片和离线 `sound.html`。点击「低电平」再播放，在 A/B 之间切换，听第 1 秒缺掉的 250 毫秒。第二处是 #60 的双采样脉冲。点击「全选 A」导出的 JSON 可以替代 `ticket.json`。在 `result` 里核对 `passed: true`、`unexpected_count: 0`，别只看命令是否执行成功。
+
+Try `sound-audit repaired --against late` with the same project. A positive `b_later_ms` means B trails A. The missing first 125 ms are **not** silence. The [sound and OTIO guide](docs/sound.md) covers coverage, timing, limits and verification. No source separation or automatic repairs.
 
 ## 0.3 · 从一帧异常到局部返修
 
@@ -75,7 +90,7 @@ vibefilm -p shots/vibefilm.json review --start 12 --end 36 --step 2
 
 ### 运行边界
 
-- 面向短窗口审片，不自动剪辑或分离人声。**默认不导出音频**。用 `tracks` 配置主片音轨或已有 PCM16 WAV，再在预设开启 `listen`。生成的 HTML 内含所选画面和声音，分享前请核对权限。详见[音画、框选与回传](docs/studio.md)。
+- 面向短窗口审片，不自动剪辑或分离人声。**默认不导出音频**。用 `tracks` 配置主片音轨或已有 PCM16 WAV，在画面预设开启 `listen`，或单独使用 `sound-audit --report`。生成的 HTML 内含所选画面和声音，分享前请核对权限。详见[音画、框选与回传](docs/studio.md)。
 - 热图比较导出图像，不判断改动好坏。旧配置可继续使用；需要复查旧批注时保留对应的引擎、配置与运行目录，旧版 run ID 不能直接套用到新版。
 - 使用可信的本地项目、缓存和视频。素材、标题、字幕、批注均视为数据。不要把陌生工程作为隔离沙箱运行。单项目推荐一个写入者。
 - 不自动上传。仅在项目明确开启 `allow_preview` 后，MCP `film_preview` 才能向客户端返回单张图。其他工具也可能返回标题、台词、批注及相对路径；外部 Agent 如何转发取决于宿主，私密项目请使用受控宿主。

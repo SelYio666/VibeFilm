@@ -175,6 +175,28 @@ class Repair(Spec):
         return self
 
 
+class SoundSettings(Spec):
+    quiet_db: float = Field(default=-54, ge=-96, le=-12)
+    quiet_ms: int = Field(default=200, ge=20, le=30000)
+    jump: float = Field(default=0.65, gt=0, le=2)
+
+
+class SoundTicket(Spec):
+    version: Literal[1]
+    source: str = Field(pattern="^[0-9a-f]{64}$")
+    track: Id
+    sound_id: str = Field(pattern="^[0-9a-f]{24}$")
+    window: Span
+    targets: list[Span] = Field(min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def check(self):
+        ordered(self.targets)
+        if self.targets[0].start < self.window.start or self.targets[-1].end > self.window.end:
+            raise ValueError("Targets must be inside the sound window")
+        return self
+
+
 class Project(Spec):
     version: Literal[1]
     title: str = Field(default="VibeFilm", min_length=1, max_length=100)
@@ -184,6 +206,8 @@ class Project(Spec):
     reference: str | None = Field(default=None, min_length=1, max_length=1024)
     tracks: list[Track] = Field(default_factory=list, max_length=6)
     cues: list[Cue] = Field(default_factory=list, max_length=5000)
+    timeline: str | None = Field(default=None, min_length=1, max_length=1024)
+    sound: SoundSettings = Field(default_factory=SoundSettings)
     shots: list[Shot] = Field(default_factory=list, max_length=10000)
     audit: Audit = Field(default_factory=Audit)
     scan: Scan = Field(default_factory=Scan)
@@ -193,6 +217,8 @@ class Project(Spec):
 
     @model_validator(mode="after")
     def valid(self):
+        if self.shots and self.timeline:
+            raise ValueError("Use timeline or manual shots, not both")
         ordered(self.shots)
         if len({x.id for x in self.shots}) != len(self.shots):
             raise ValueError("Duplicate shot id")

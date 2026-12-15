@@ -28,6 +28,13 @@ notes*.json
 *.jpeg
 !docs/orbit.png
 !docs/ridgeline.png
+!docs/pulse.png
+*.otio
+sound-*.json
+sound.json
+ticket.json
+sound.html
+!src/vibefilm/sound.html
 repair*.json
 !schemas/repair.schema.json
 audit.json

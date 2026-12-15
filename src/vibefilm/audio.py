@@ -9,10 +9,12 @@ import av
 from .media import fingerprint, local, video
 
 
-def audio_plan(root, timeline, config, rows):
+def audio_plan(root, timeline, config, rows, *, scan=False):
     start = Fraction(rows[0]["time_q"])
     end = Fraction(rows[-1]["end_q"])
-    if end - start > config.limits.max_audio_seconds:
+    if scan and end - start > 60:
+        raise ValueError("Sound scan exceeds 60 seconds; select a smaller frame window")
+    if not scan and end - start > config.limits.max_audio_seconds:
         raise ValueError("Audio span exceeds max_audio_seconds; choose a shorter interval")
     result = []
     for i, spec in enumerate(config.tracks):
@@ -86,6 +88,7 @@ def _wav(root, spec, track, pcm):
         raise ValueError("Invalid WAV") from e
     if fingerprint(path) != track["source"]:
         raise ValueError("WAV changed during extraction")
+    return [(first - start, first - start + length)]
 
 
 def _stream(timeline, track, pcm):
@@ -94,13 +97,12 @@ def _stream(timeline, track, pcm):
     origin = timeline.pts[0] * timeline.unit
     start = track["input_start"]
     end = start + track["samples"]
-    wrote = False
+    coverage = []
     with video(timeline.path) as (obj, _):
         stream = obj.streams.audio[track["stream"]]
-        # Decode with preroll for codec history; retain timestamps, not packet offsets.
-        target = origin + Fraction(start, rate) - 2
-        if target > 0:
-            obj.seek(int(target / stream.time_base), stream=stream, backward=True)
+        # Start from the same decoder state for every window. Seeking with a fixed
+        # preroll can yield different PCM at the same timestamp (notably AAC).
+        # Only retain samples that overlap the requested interval.
         converter = av.AudioResampler(format="s16", layout=stream.layout, rate=rate)
         expected = None
         for frame in obj.decode(stream):
@@ -134,18 +136,27 @@ def _stream(timeline, track, pcm):
             if sys.byteorder == "big":
                 block = bytes(b for pair in zip(block[1::2], block[::2]) for b in pair)
             pcm[(left - start) * stride : (right - start) * stride] = block
-            wrote = True
-    if not wrote:
+            if coverage and coverage[-1][1] == left - start:
+                coverage[-1] = (coverage[-1][0], right - start)
+            else:
+                coverage.append((left - start, right - start))
+                if len(coverage) > 10000:
+                    raise ValueError("Too many discontinuities in audio stream")
+    if not coverage:
         raise ValueError("No timestamped audio overlaps this window")
+    return coverage
+
+
+def read_pcm(root, timeline, spec, track):
+    pcm = bytearray(2 * track["channels"] * track["samples"])
+    spans = _wav(root, spec, track, pcm) if spec.wav else _stream(timeline, track, pcm)
+    timeline.unchanged()
+    return pcm, spans
 
 
 def render_tracks(root, timeline, config, tracks, dest):
     for spec, track in zip(config.tracks, tracks, strict=True):
-        pcm = bytearray(2 * track["channels"] * track["samples"])
-        if spec.wav:
-            _wav(root, spec, track, pcm)
-        else:
-            _stream(timeline, track, pcm)
+        pcm, _ = read_pcm(root, timeline, spec, track)
         with wave.open(str(dest / track["file"]), "wb") as output:
             output.setparams((track["channels"], 2, track["rate"], 0, "NONE", "not compressed"))
             output.writeframes(pcm)

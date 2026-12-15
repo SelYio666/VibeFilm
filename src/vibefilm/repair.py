@@ -18,7 +18,7 @@ def plan(w, ticket):
         raise ValueError("Stale repair: source or audit settings/shot map changed")
     if job.targets[-1].end > t.n:
         raise ValueError("Repair outside timeline")
-    shots = w.config.shots
+    shots = w.shots
     segments = []
     guard = set()
     count = 0

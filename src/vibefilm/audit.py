@@ -79,7 +79,13 @@ def visible(t, settings, stats):
 
 def binding(w):
     return digest(
-        [__version__, w.video.sha, w.config.audit.model_dump(), [s.model_dump() for s in w.config.shots]]
+        [
+            __version__,
+            w.video.sha,
+            w.timeline_digest,
+            w.config.audit.model_dump(),
+            [s.model_dump() for s in w.shots],
+        ]
     )[:24]
 
 
@@ -129,7 +135,7 @@ class Locator:
             frame=n,
             time=clock(t.at(n)),
             time_q=str(t.at(n)),
-            shot=shot_at(self.w.config.shots, n),
+            shot=shot_at(self.w.shots, n),
             chapter=self.chapters[k - 1] if k else None,
             nearest_cue=cue,
         )

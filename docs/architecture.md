@@ -38,16 +38,16 @@ Workflow：检查 → 标记/分组 → 预算计划 → 局部导出 → 批注
 
 ## 3. 参考项目：学什么、暂时不做什么
 
-以下链接指向项目或维护方文档。**当前运行时**仅需要 PyAV、Pillow、Pydantic；MCP Python SDK 为可选依赖。其余为设计参考，不是已集成能力。
+以下链接指向项目或维护方文档。**当前运行时**仅需要 PyAV、Pillow、Pydantic 与 NumPy；MCP Python SDK 为可选依赖。其余为设计参考，不是已集成能力。
 
 | 项目与一手资料 | 值得借鉴的能力 | 在 VibeFilm 中如何取舍 |
 |---|---|---|
 | [Agent Skills](https://agentskills.io/specification) | 用简短的技能入口和按需读取的参考资料表达操作方法 | 公共 Skill 与个人经验分离；不把执行逻辑堆进提示词 |
-| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) · [服务端指南](https://modelcontextprotocol.io/docs/develop/build-server) | 结构化工具、stdio 与客户端交互 | 已提供 11 个工具；默认不返回图，不暴露通用 shell，也不强迫每个宿主都用 MCP |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) · [服务端指南](https://modelcontextprotocol.io/docs/develop/build-server) | 结构化工具、stdio 与客户端交互 | 已提供 14 个工具；默认不返回图，不暴露通用 shell，也不强迫每个宿主都用 MCP |
 | [PyAV 时间模型](https://pyav.org/docs/stable/api/time.html) · [ffprobe](https://ffmpeg.org/ffprobe.html) | 帧的 PTS 与时间基；按帧检查元数据 | 用 PyAV 做索引和解码；ffprobe 可独立复查，不要求单独安装其 CLI |
 | [OpenRV](https://github.com/AcademySoftwareFoundation/OpenRV) | 把媒体播放、版本检查与审片作为独立工作流 | 学习帧导航与版本检查；首版选择无需安装播放器的离线小样，不做专业调色监看 |
 | [PySceneDetect](https://www.scenedetect.com/docs/latest/api/detectors.html) | 自适应差分、内容变化和渐变检测适合不同类型的剪点 | 下一步做可替换的检测器，按片型比较误报、漏报；暂不让轻量灰度差分宣称理解镜头 |
-| [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO) | 用统一的剪辑数据交换结构表达时间线 | 优先做标记与剪辑段的映射，区分素材时间和成片时间；不拿它当视频解码器 |
+| [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO) | 用统一的剪辑数据交换结构表达时间线 | 直接读取一条扁平视频轨的 JSON，区分素材帧和成片帧；不运行插件或打开引用媒体 |
 | [Remotion renderStill](https://www.remotion.dev/docs/renderer/render-still) | 代码工程可按帧渲染静帧 | 用配置将问题帧映回源场景，先重渲局部再比对；不要把任意项目代码交给审片进程自动运行 |
 | [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) | 分离人声与伴奏的独立工具思路 | 优先导入用户已有分轨，保留模型、版本和处理链说明；不内置模型权重，不把分离结果当作干净对白的保证 |
 | [LangGraph 持久化](https://docs.langchain.com/oss/python/langgraph/persistence) | 保存任务状态，在人工介入后继续 | 宿主保存 project、selection、run_id、待复核状态；核心只做幂等输出与批任务防漂移，不绑定编排框架 |
@@ -69,11 +69,16 @@ Workflow：检查 → 标记/分组 → 预算计划 → 局部导出 → 批注
 - [按帧自动审片](audit.md)已覆盖近黑、近似持帧、单帧闪跳候选和人工忽略区间。离线页支持 A/B 三帧上下文、下载定位 JSON 与返修单。
 - 手工镜头表把成片帧映回源标签与有理数坐标，支持固定速比、反向、停帧和空白段。引擎只规划，原创样片用独立无损渲染器只重画目标；另存后核时间、目标候选和整片保护区。
 
+### 0.4 · 声音与剪辑时间线
+
+- [导入扁平 OTIO 视频轨，检查声音](sound.md)。`shots` 分页查看源坐标，留白不猜，遇到无法对应的速率、转场和嵌套就拒绝。手工 `shots` 仍支持固定变速。
+- `sound-audit` 区分低电平、突变和无覆盖，估计轨间时差。离线双轨播放头可切换、循环、导出目标。`sound-verify` 在指定窗口逐采样核对另存的 B。只做证据与范围检查，不判断对白是否干净。
+
 ### 下一步 · 尚未实现
 
-1. OTIO 子集导入、嵌套与多层合成的多来源映射。跨重剪版批注先显示对齐依据，不静默迁移。
+1. OTIO 嵌套与多层合成的多来源映射。跨重剪版批注先显示对齐依据，不静默迁移。
 2. 可替换的渲染适配器和任务状态保存，保留人工授权、成本预估和失败重试。针对交付编码另做容差可解释的视觉复核，不放松无损母版验收。
-3. 可选镜头检测器与更丰富的样片基准；同窗分轨增加响度匹配对照和音频保护区验证。
+3. 可选镜头检测器与更丰富的样片基准；同窗分轨增加响度匹配对照和跨窗口事件合并。
 
 **不建议首版就做**：通用非线性剪辑器、默认联网的素材库、绑定一家多模态模型、整片全帧上传或自动下载大量模型。它们增加部署和授权成本，却不能保证人与 Agent 正在讨论同一版同一帧。
 

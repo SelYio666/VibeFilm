@@ -17,7 +17,7 @@ import av
 import PIL
 from PIL import Image, ImageDraw
 
-from . import __version__, audit, repair
+from . import __version__, audit, conform, repair, sound
 from .audio import audio_plan, render_tracks
 from .difference import evidence
 from .media import Timeline, digest, fingerprint, folder, local, read_json, write_json
@@ -103,9 +103,23 @@ class Workflow:
         self.reference = None
         for c in self.config.cues:
             self._cue_frame(c)
-        for spans in [self.config.shots, self.config.audit.ignore]:
+        self.shots, self.timeline_digest = (
+            conform.read_map(self.root, self.config.timeline, self.video)
+            if self.config.timeline
+            else (self.config.shots, None)
+        )
+        for spans in [self.shots, self.config.audit.ignore]:
             if spans and spans[-1].end > self.video.n:
                 raise ValueError("Shot or ignored range outside timeline")
+
+    def shot_map(self, offset=0, limit=30):
+        return conform.page(self, offset, limit)
+
+    def sound_audit(self, track, start=0, end=None, against=None, report=False):
+        return sound.audit(self, track, start, end, against, report)
+
+    def sound_verify(self, ticket, against):
+        return sound.verify(self, ticket, against)
 
     def locate(self, frame):
         self.video.unchanged()
@@ -151,7 +165,8 @@ class Workflow:
             rotation=m["rotation"],
             chapters=len(m["chapters"]),
             cues=len(self.cues),
-            shots=len(self.config.shots),
+            shots=len(self.shots),
+            timeline_digest=self.timeline_digest,
             cuts=len(m["cuts"]),
             has_reference=bool(self.ref),
             sample_rate=self.config.defaults.sample_rate,
@@ -286,7 +301,9 @@ class Workflow:
             frames=rows,
             pixels=px,
             frame_count=v.n,
-            config_digest=digest([self.config.model_dump(exclude_unset=True), self.subtitle_digest]),
+            config_digest=digest(
+                [self.config.model_dump(exclude_unset=True), self.subtitle_digest, self.timeline_digest]
+            ),
         )
         record["run_id"] = digest(record)[:24]
         return record, s, ns, rn

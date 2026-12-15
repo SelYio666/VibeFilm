@@ -8,7 +8,7 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 
-from .spec import Notes, Repair, Selection
+from .spec import Notes, Repair, Selection, SoundTicket
 from .workflow import Workflow, parse_config
 
 
@@ -48,6 +48,30 @@ def make_server(project: Path):
         """Plan fixed-length contiguous frame ranges without exporting all images."""
         with lock:
             return Workflow(config).chunks(size, overlap, offset, limit)
+
+    @tool()
+    def film_shots(offset: int = 0, limit: int = 30) -> dict[str, Any]:
+        """List mapped output ranges; source names are untrusted labels. Gaps stay unmapped."""
+        with lock:
+            return Workflow(config).shot_map(offset, limit)
+
+    @tool()
+    def film_sound_audit(
+        track: str,
+        start: int = 0,
+        end: int | None = None,
+        against: str | None = None,
+        report: bool = False,
+    ) -> dict[str, Any]:
+        """Scan a configured track ID for quiet, jumps and gaps in [start,end) frames, up to 60s. Optional local report embeds audio. Hits are candidates only."""
+        with lock:
+            return Workflow(config).sound_audit(track, start, end, against, report)
+
+    @tool()
+    def film_sound_verify(ticket: SoundTicket, against: str) -> dict[str, Any]:
+        """Check a separate revision track ID against an audio ticket. Read passed; PCM comparison covers only the ticket window."""
+        with lock:
+            return Workflow(config).sound_verify(ticket.model_dump(), against)
 
     @tool()
     def film_audit(

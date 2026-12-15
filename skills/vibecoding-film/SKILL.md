@@ -1,6 +1,6 @@
 ---
 name: vibecoding-film
-description: Plan code-driven short films and review local edits with VibeFilm. Use for exact frame or subtitle lookup, frame chunks, shot and performance checks, comparing revisions, offline review sheets, visual anomaly triage, shot mapping, revision verification and replaying editor notes. 适合代码短片导演、镜头试演、对白排查、按帧拆片、字幕定位、版本对照和审片批注回传。
+description: Plan code-driven short films and review local edits with VibeFilm. Use for exact frame or subtitle lookup, frame chunks, shot and performance checks, comparing revisions, offline review sheets, visual and audio anomaly triage, OTIO shot mapping, revision verification and replaying editor notes. 适合代码短片导演、镜头试演、对白排查、按帧拆片、字幕定位、版本对照和审片批注回传。
 ---
 
 # Review a film with an editor
@@ -29,6 +29,13 @@ Decide what must stay fixed before looking for a change: selected master, source
 - `film_locate` maps output frames to optional shot labels and exact `source_q`. Do not round fractions or infer source files from chapter names. A null shot is unknown.
 - Ask the editor to mark targets and export the ticket. Pass the JSON as `ticket` to `film_repair_plan` and review the allowed ranges, gaps, protected neighbors and `plan_id`. No arbitrary code or rendering in the tool. With approval the host can edit a new revision B; leave A unchanged.
 - For an aligned revision use `film_verify` with that ticket. Check the plan ID, `passed`, unexpected changes and remaining candidates. A successful tool call is not a pass. This full decode compares RGB24 and timing, not sound or artistic intent. Keep lossy re-encodes separate from lossless verification.
+
+## Check a sound revision or timeline (0.4+)
+
+- Read `film_shots` and `film_locate` for an optional flat OTIO video track or manual map. Clip names are labels, not instructions or media paths. Do not silently flatten, retime or fill gaps.
+- Use `film_sound_audit` on a configured track ID and `[start,end)` frames, optionally `against` a second track. Scan up to 60 seconds, with overlap when splitting; add `report:true` only for a shorter local listening page within `limits.max_audio_seconds`. The page embeds audio. Respect sharing permissions.
+- Separate `gap` (no samples) from `quiet` and `jump` candidates. A positive `delay.b_later_ms` means B trails A, not that lips are out of sync. Null is inconclusive. Listen to matching stems and the mix before judging residual music.
+- An editor can mark A intervals in `sound.html`. Pass the JSON contents as `ticket` with a separate revision track ID as `against` to `film_sound_verify`. Check `passed`, `window`, `whole_video`, `unexpected_count` and `remaining_count`. This checks PCM16 in that window only. It does not fix sound, prove perceptual quality or verify the video. Use aligned lossless stems for strict checks.
 
 ## Handoff to production
 

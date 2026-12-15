@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from . import __version__
 from .media import read_json
-from .spec import Batch, Notes, Project, Repair, Selection
+from .spec import Batch, Notes, Project, Repair, Selection, SoundTicket
 from .workflow import Workflow, parse_config
 
 
@@ -30,7 +30,7 @@ def cli():
     sub.add_parser("serve", help="start the optional MCP server over stdio")
     sub.add_parser("doctor", help="report versions of local dependencies")
     sub.add_parser("schema").add_argument(
-        "kind", choices=["project", "selection", "notes", "batch", "repair"]
+        "kind", choices=["project", "selection", "notes", "batch", "repair", "soundticket"]
     )
     batch = sub.add_parser("batch", help="plan a named batch; pass --execute PLAN_ID to export")
     batch.add_argument("job", type=Path)
@@ -52,7 +52,17 @@ def cli():
     ch = sub.add_parser("chunks")
     ch.add_argument("--size", type=int, default=24)
     ch.add_argument("--overlap", type=int, default=0)
-    for p in [m, ch]:
+    shots = sub.add_parser("shots", help="list the imported or manual shot map")
+    sound = sub.add_parser("sound-audit", help="scan a configured audio track in a frame window")
+    sound.add_argument("track")
+    sound.add_argument("--against", help="second configured track ID")
+    sound.add_argument("--start", type=int, default=0)
+    sound.add_argument("--end", type=int, help="exclusive end frame")
+    sound.add_argument("--report", action="store_true", help="write an offline player containing PCM")
+    check = sub.add_parser("sound-verify", help="compare a revision track against a sound ticket")
+    check.add_argument("ticket", type=Path)
+    check.add_argument("--against", required=True, help="revision track ID")
+    for p in [m, ch, shots]:
         p.add_argument("--offset", type=int, default=0)
         p.add_argument("--limit", type=int, default=30)
     for command in ["plan", "review"]:
@@ -84,7 +94,7 @@ def dispatch(a):
         from importlib.metadata import PackageNotFoundError, version
 
         report = {"vibefilm": __version__, "python": sys.version.split()[0]}
-        for name in ["av", "Pillow", "pydantic", "mcp"]:
+        for name in ["av", "Pillow", "pydantic", "numpy", "mcp"]:
             try:
                 report[name] = version(name)
             except PackageNotFoundError:
@@ -97,6 +107,7 @@ def dispatch(a):
             "notes": Notes,
             "batch": Batch,
             "repair": Repair,
+            "soundticket": SoundTicket,
         }[a.kind].model_json_schema()
     if a.action == "init":
         from .media import local
@@ -139,6 +150,12 @@ def dispatch(a):
         return w.summary()
     if a.action == "audit":
         return w.audit(a.offset, a.limit, a.kind, a.report, a.compare)
+    if a.action == "shots":
+        return w.shot_map(a.offset, a.limit)
+    if a.action == "sound-audit":
+        return w.sound_audit(a.track, a.start, a.end, a.against, a.report)
+    if a.action == "sound-verify":
+        return w.sound_verify(read_json(a.ticket), a.against)
     if a.action == "locate":
         return w.locate(a.frame)
     if a.action in ("repair-plan", "verify"):

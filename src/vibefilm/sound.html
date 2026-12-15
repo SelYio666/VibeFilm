@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeFilm · Sound</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f1f3f4;
+        --dim: #a5adb8;
+        --line: #343b43;
+        --green: #c7ee93;
+        --cyan: #95caf7;
+        --orange: #ffb789;
+        --mono: ui-monospace, Consolas, monospace;
+        font:
+          15px/1.5 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+        background: #101317;
+        color: var(--ink);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        background: transparent;
+        color: inherit;
+        border: 1px solid var(--line);
+        padding: 8px 15px;
+        border-radius: 8px;
+        min-height: 38px;
+      }
+      button:hover:not(:disabled) {
+        background: #ffffff0e;
+        border-color: #959fab;
+      }
+      button:focus-visible,
+      canvas:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        cursor: default;
+        color: #939ca6;
+      }
+      button[aria-pressed="true"] {
+        background: #253328;
+        color: var(--green);
+        border-color: #7a985a;
+      }
+      b {
+        font-weight: 600;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      main,
+      nav {
+        max-width: 1150px;
+        margin: auto;
+        padding: 0 30px;
+      }
+      nav,
+      .row,
+      .lane,
+      .controls,
+      .caption,
+      footer,
+      .timing {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      nav {
+        height: 68px;
+      }
+      nav strong {
+        font-size: 20px;
+        letter-spacing: -0.6px;
+      }
+      .end {
+        margin-left: auto;
+      }
+      .logo {
+        display: flex;
+        gap: 3px;
+        transform: skew(-20deg);
+        margin: 0 3px;
+      }
+      .logo i {
+        width: 5px;
+        height: 21px;
+        background: var(--green);
+      }
+      .muted,
+      small {
+        color: var(--dim);
+      }
+      .mono,
+      .clock,
+      .tag {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .tag {
+        font-size: 12px;
+        letter-spacing: 1.6px;
+        color: var(--dim);
+      }
+      .tag:before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        margin-right: 9px;
+        background: var(--green);
+        vertical-align: 2px;
+      }
+      #lang {
+        font: 13px var(--mono);
+        padding: 4px 10px;
+        min-height: 30px;
+      }
+      h1,
+      h2 {
+        margin: 0;
+        font-weight: 620;
+      }
+      h1 {
+        font-size: clamp(25px, 3.6vw, 38px);
+        letter-spacing: -0.8px;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 19px;
+      }
+      .caption {
+        margin: 27px 0 20px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .timing {
+        gap: 16px;
+        flex-wrap: wrap;
+        font: 14px var(--mono);
+        color: var(--dim);
+      }
+      .desk {
+        border: 1px solid var(--line);
+        background: #181e24;
+        border-radius: 15px;
+        overflow: hidden;
+      }
+      .chart {
+        padding: 18px 22px 6px;
+        --lane: 156px;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        margin-left: var(--lane);
+        font: 12px var(--mono);
+        color: var(--dim);
+        margin-bottom: 9px;
+      }
+      .lane {
+        gap: 0;
+        margin-bottom: 10px;
+      }
+      .lane button {
+        border: 0;
+        border-radius: 0;
+        display: flex;
+        align-items: center;
+        text-align: left;
+        text-wrap: wrap;
+        gap: 10px;
+        width: var(--lane);
+        padding: 8px 10px 8px 0;
+        background: transparent;
+        color: var(--dim);
+        font-size: 14px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .lane b {
+        color: var(--t);
+        background: #252d35;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        font: 600 17px var(--mono);
+        flex: 0 0 34px;
+        height: 36px;
+      }
+      .lane button[aria-pressed="true"] {
+        color: var(--ink);
+      }
+      .lane [aria-pressed="true"] b,
+      #switch [aria-pressed="true"] {
+        background: var(--t);
+        color: #101317;
+        border-color: var(--t);
+      }
+      .plot {
+        position: relative;
+        background: #10151a;
+        flex: 1;
+        min-width: 0;
+        height: 110px;
+      }
+      .plot canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+      }
+      .needle {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 2px;
+        pointer-events: none;
+        background: white;
+      }
+      .needle:before {
+        position: absolute;
+        content: "";
+        border-top: 7px solid white;
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        left: -4px;
+      }
+      .controls {
+        border-top: 1px solid var(--line);
+        padding: 16px 22px;
+        flex-wrap: wrap;
+      }
+      .clock {
+        font-size: 21px;
+        letter-spacing: 0.2px;
+      }
+      .primary {
+        background: var(--green);
+        color: #151d12;
+        font-weight: 600;
+        border-color: transparent;
+      }
+      .primary:hover:not(:disabled) {
+        background: #d4ff9b;
+      }
+      .primary:disabled {
+        background: #2b3239;
+      }
+      #play {
+        min-width: 102px;
+      }
+      #switch {
+        display: flex;
+        gap: 4px;
+      }
+      #switch button {
+        font: 600 16px var(--mono);
+        padding: 7px 16px;
+      }
+      .readout {
+        min-width: 155px;
+      }
+      #frame {
+        font: 14px var(--mono);
+        margin-left: 8px;
+      }
+      .info {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 12px 2px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .section {
+        margin: 21px 0 13px;
+        flex-wrap: wrap;
+      }
+      #total {
+        font: 15px var(--mono);
+        color: var(--orange);
+      }
+      #list {
+        display: grid;
+        gap: 7px;
+      }
+      .event {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 14px 5px 7px;
+        background: #191f25;
+        border: 1px solid #282e36;
+        border-radius: 10px;
+        min-width: 0;
+      }
+      .event.active {
+        border-color: #bb8665;
+      }
+      .seek {
+        flex: 1;
+        display: grid;
+        align-items: center;
+        grid-template-columns: 38px 1fr 1.4fr 1.1fr 1.6fr;
+        gap: 14px;
+        border: 0;
+        text-align: left;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .seek strong {
+        color: var(--orange);
+        font-size: 16px;
+        font-weight: 560;
+      }
+      .seek small {
+        display: block;
+        margin-top: 3px;
+      }
+      .seek .num {
+        font: 16px var(--mono);
+        color: var(--dim);
+      }
+      .event.active .num {
+        color: var(--orange);
+      }
+      .event > button:last-child:not(.seek) {
+        min-width: 104px;
+        font-size: 14px;
+      }
+      .empty {
+        border: 1px dashed var(--line);
+        padding: 26px;
+        color: var(--dim);
+        text-align: center;
+        border-radius: 10px;
+      }
+      footer {
+        justify-content: space-between;
+        margin: 20px 0 32px;
+        align-items: flex-start;
+        gap: 20px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      #error {
+        color: var(--orange);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 850px) {
+        .seek {
+          grid-template-columns: 26px 1fr 1.45fr;
+          gap: 5px;
+        }
+        .seek span:nth-child(4) {
+          grid-column: 2;
+        }
+        .controls {
+          gap: 8px;
+        }
+        .chart {
+          --lane: 120px;
+        }
+        .readout {
+          min-width: 155px;
+        }
+        .clock {
+          font-size: 17px;
+        }
+        .seek .num {
+          grid-row: 1/3;
+        }
+        .timing {
+          gap: 10px;
+        }
+        .info {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 620px) {
+        main,
+        nav {
+          padding: 0 14px;
+        }
+        nav {
+          height: 58px;
+          gap: 8px;
+        }
+        nav strong {
+          font-size: 17px;
+        }
+        .tag,
+        .help {
+          display: none;
+        }
+        .chart {
+          --lane: 0px;
+          padding: 13px 12px 1px;
+        }
+        .lane {
+          display: block;
+        }
+        .lane button {
+          width: 100%;
+          font-size: 13px;
+          min-height: 30px;
+          padding: 0 0 6px;
+        }
+        .lane b {
+          flex-basis: 22px;
+          height: 22px;
+          font-size: 14px;
+          border-radius: 4px;
+        }
+        .plot {
+          height: 73px;
+        }
+        .axis {
+          font-size: 11px;
+        }
+        .axis span:nth-child(even) {
+          display: none;
+        }
+        .controls {
+          padding: 12px;
+          justify-content: space-between;
+        }
+        #switch {
+          margin-left: 0;
+        }
+        #loop {
+          order: 4;
+          flex: 1;
+        }
+        .caption {
+          margin: 15px 0 13px;
+          gap: 6px;
+        }
+        .timing {
+          font-size: 12px;
+        }
+        .section {
+          gap: 7px;
+          margin: 12px 0;
+        }
+        .section button {
+          font-size: 13px;
+          padding: 6px 9px;
+        }
+        .event {
+          padding: 5px;
+          gap: 0;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .seek {
+          width: 100%;
+          font-size: 14px;
+          gap: 6px;
+          padding: 8px;
+        }
+        .event > button:last-child:not(.seek) {
+          min-height: 32px;
+          padding: 5px;
+        }
+        footer {
+          flex-direction: column;
+          gap: 7px;
+        }
+        #compare {
+          margin-left: 0;
+        }
+        #listen {
+          display: none;
+        }
+        #play {
+          min-width: 90px;
+        }
+        #lang {
+          margin-left: auto;
+        }
+        .readout {
+          flex: 1 0 calc(100% - 120px);
+          text-align: right;
+        }
+        .clock {
+          font-size: 18px;
+        }
+        #frame {
+          margin-left: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <span class="logo" aria-hidden="true">
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        <strong>VibeFilm</strong>
+        <span class="muted">/</span>
+        <span id="section"></span>
+        <span class="end tag">OFFLINE</span>
+        <button id="lang"></button>
+      </nav>
+    </header>
+    <main>
+      <div class="caption">
+        <h1 id="title"></h1>
+        <div id="timing" class="timing"></div>
+      </div>
+      <section class="desk">
+        <div class="chart">
+          <div class="axis" id="axis"></div>
+          <div id="lanes"></div>
+        </div>
+        <div class="controls">
+          <button id="play" class="primary"></button>
+          <div class="readout">
+            <span id="time" class="clock"></span>
+            <span id="frame" class="muted"></span>
+          </div>
+          <button id="loop"></button>
+          <div class="end row" id="compare">
+            <small id="listen"></small>
+            <div id="switch"></div>
+          </div>
+        </div>
+      </section>
+      <div class="info">
+        <span id="delay"></span>
+        <span id="keys" class="help"></span>
+      </div>
+      <div id="error" role="alert"></div>
+      <div class="row section">
+        <h2 id="heading"></h2>
+        <span id="total"></span>
+        <button class="end" id="all"></button>
+        <button class="primary" id="export"></button>
+      </div>
+      <div id="list"></div>
+      <footer>
+        <span id="notice"></span>
+        <span class="mono" id="version"></span>
+      </footer>
+    </main>
+    <script id="payload" type="application/json">
+      @@DATA@@
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        D = JSON.parse($("payload").textContent),
+        rate = D.rate,
+        lengthS = D.samples / rate,
+        dual = D.tracks.length === 2;
+      const colors = ["#c7ee93", "#95caf7"],
+        letters = ["A", "B"];
+      let zh = D.language !== "en",
+        selected = 0,
+        offset = 0,
+        ac,
+        started = 0,
+        nodes = [],
+        animation = 0,
+        playing = false,
+        loop = false,
+        focus = -1,
+        buffers = [],
+        busy = false;
+      const tr = (cn, en) => (zh ? cn : en),
+        txt = (id, s) => ($(id).textContent = s),
+        press = (e, p) => e.setAttribute("aria-pressed", String(p));
+      function el(parent, tag, content, cls) {
+        const n = document.createElement(tag);
+        if (content != null) n.textContent = content;
+        if (cls) n.className = cls;
+        parent.append(n);
+        return n;
+      }
+      const waves = D.clips.map((data) => {
+        const s = atob(data),
+          bin = Uint8Array.from(s, (ch) => ch.charCodeAt(0));
+        const view = new DataView(bin.buffer),
+          arr = new Int16Array(bin.length / 2);
+        for (let i = 0; i < arr.length; i++) arr[i] = view.getInt16(i * 2, true);
+        return arr;
+      });
+      const events = D.tracks
+        .flatMap((t, k) => t.items.map((e) => ({ ...e, k })))
+        .sort((a, b) => a.first_sample - b.first_sample || a.k - b.k);
+      const flagged = new Set(),
+        canMark = (e) => !e.k && e.kind !== "gap" && D.tracks[0].complete;
+      const targets = () => {
+        const result = [];
+        for (const e of events) {
+          if (!flagged.has(e)) continue;
+          const prev = result.at(-1);
+          if (prev && prev.end > e.start) prev.end = Math.max(prev.end, e.end);
+          else result.push({ start: e.start, end: e.end });
+        }
+        return result;
+      };
+      function stamp(t, detail = true) {
+        const ms = Math.round(t * 1000),
+          mm = Math.floor(ms / 60000),
+          ss = Math.floor(ms / 1000) % 60;
+        return (
+          String(mm).padStart(2, "0") +
+          ":" +
+          String(ss).padStart(2, "0") +
+          (detail ? "." + String(ms % 1000).padStart(3, "0") : "")
+        );
+      }
+      function frameAt(s) {
+        let lo = 0,
+          hi = D.edges.length - 1;
+        while (hi > lo + 1) {
+          let i = (lo + hi) >> 1;
+          if (D.edges[i] <= s) lo = i;
+          else hi = i;
+        }
+        return D.window.start + lo;
+      }
+      function bounds() {
+        const e = events[focus];
+        return loop && e
+          ? [
+              Math.max(0, (e.first_sample - D.start_sample) / rate - 0.45),
+              Math.min(lengthS, (e.end_sample - D.start_sample) / rate + 0.45),
+            ]
+          : [0, lengthS];
+      }
+      function now() {
+        if (!playing) return offset;
+        const [a, b] = bounds(),
+          t = offset + ac.currentTime - started;
+        return loop ? a + ((t - a) % (b - a)) : Math.min(t, lengthS);
+      }
+      function update() {
+        const t = now();
+        txt("time", stamp(D.start_sample / rate + t));
+        txt("frame", "#" + frameAt(Math.round(t * rate)));
+        for (const n of document.querySelectorAll(".needle"))
+          n.style.left = `calc(${(100 * t) / lengthS}% - 1px)`;
+        if (playing && !loop && t >= lengthS) stop();
+      }
+      function step() {
+        if (playing) {
+          update();
+          if (playing) animation = requestAnimationFrame(step);
+        }
+      }
+      function transport() {
+        txt("play", playing ? tr("Ⅱ 暂停", "Ⅱ Pause") : tr("▶ 播放", "▶ Play"));
+        press($("loop"), loop);
+        txt("loop", loop ? tr("↻ 退出循环", "↻ Exit loop") : tr("↻ 循环片段", "↻ Loop cue"));
+        $("loop").disabled = !events.length;
+        for (let k = 0; k < D.tracks.length; k++) {
+          press($("pick" + k), selected === k);
+          press($("listen" + k), selected === k);
+        }
+      }
+      function stop() {
+        if (!playing) return;
+        offset = now();
+        playing = false;
+        cancelAnimationFrame(animation);
+        for (const n of nodes) {
+          n.src.stop();
+          n.src.disconnect();
+          n.gain.disconnect();
+        }
+        nodes = [];
+        transport();
+      }
+      function start() {
+        const [a, b] = bounds();
+        if (offset >= b || offset < a) offset = a;
+        started = ac.currentTime;
+        nodes = buffers.map((buffer, k) => {
+          const src = ac.createBufferSource(),
+            gain = ac.createGain();
+          src.buffer = buffer;
+          src.loop = loop;
+          if (loop) {
+            src.loopStart = a;
+            src.loopEnd = b;
+          }
+          gain.gain.value = Number(k === selected);
+          src.connect(gain).connect(ac.destination);
+          return { src, gain };
+        });
+        for (const n of nodes) n.src.start(started, offset);
+        playing = true;
+        transport();
+        animation = requestAnimationFrame(step);
+      }
+      async function toggle() {
+        if (busy) return;
+        if (playing) {
+          stop();
+          update();
+          return;
+        }
+        busy = true;
+        try {
+          if (!ac) {
+            ac = new AudioContext();
+            buffers = waves.map((pcm) => {
+              const buf = ac.createBuffer(D.channels, D.samples, rate);
+              for (let c = 0; c < D.channels; c++) {
+                const channel = buf.getChannelData(c);
+                for (let i = 0; i < D.samples; i++) channel[i] = pcm[i * D.channels + c] / 32768;
+              }
+              return buf;
+            });
+          }
+          await ac.resume();
+          start();
+        } catch (err) {
+          txt("error", tr("播放失败：", "Playback failed: ") + err.message);
+        } finally {
+          busy = false;
+        }
+      }
+      function swap(k) {
+        selected = k;
+        if (playing)
+          nodes.forEach(({ gain }, j) => {
+            gain.gain.setTargetAtTime(Number(k === j), ac.currentTime, 0.003);
+          });
+        transport();
+      }
+      function seek(t, repeat = false) {
+        const resume = playing;
+        stop();
+        loop = repeat;
+        offset = Math.max(0, Math.min(lengthS, t));
+        if (resume) start();
+        transport();
+        update();
+        paint();
+      }
+      function cue(i) {
+        const e = events[i];
+        focus = i;
+        seek(Math.max(0, (e.first_sample - D.start_sample) / rate - 0.45), true);
+        swap(e.k);
+        renderEvents();
+      }
+      function draw(canvas, k) {
+        const rect = canvas.getBoundingClientRect(),
+          ratio = Math.min(2, devicePixelRatio),
+          w = (canvas.width = Math.round(rect.width * ratio)),
+          h = (canvas.height = Math.round(rect.height * ratio)),
+          ctx = canvas.getContext("2d");
+        if (!w || !h) return;
+        const x = (s) => ((s - D.start_sample) * w) / D.samples;
+        ctx.fillStyle = "#283039";
+        for (let i = 0; i <= 8; i++) ctx.fillRect(Math.round((i * w) / 8), 0, 1, h);
+        ctx.fillRect(0, h / 2, w, 1);
+        if (loop) {
+          let [a, b] = bounds();
+          ctx.fillStyle = "#ffffff0c";
+          ctx.fillRect((w * a) / lengthS, 0, (w * (b - a)) / lengthS, h);
+        }
+        const pcm = waves[k],
+          peak = Math.max(0.05, ...D.tracks.map((t) => t.peak)),
+          scale = (h * 0.46) / (32768 * peak);
+        ctx.fillStyle = colors[k];
+        for (let i = 0; i < w; i++) {
+          let v = 0,
+            start = Math.floor((i * D.samples) / w) * D.channels,
+            end = Math.ceil(((i + 1) * D.samples) / w) * D.channels;
+          for (let j = start; j < end; j++) v = Math.max(v, Math.abs(pcm[j]));
+          const y = Math.max(0.5, v * scale);
+          ctx.fillRect(i, h / 2 - y, 1, 2 * y);
+        }
+        for (const e of D.tracks[k].items) {
+          const left = x(e.first_sample),
+            width = Math.max(2 * ratio, x(e.end_sample) - left),
+            color = e.kind === "gap" ? "#b5bcca" : "#ffb789";
+          ctx.fillStyle = color + "30";
+          ctx.fillRect(left, 0, width, h);
+          ctx.fillStyle = color;
+          ctx.fillRect(left, 0, width, 3 * ratio);
+          ctx.fillRect(left, 0, 1.5 * ratio, h);
+          if (e.kind === "jump") ctx.fillRect(left - 2 * ratio, 0, 6 * ratio, 7 * ratio);
+        }
+      }
+      function paint() {
+        document.querySelectorAll("canvas").forEach(draw);
+      }
+      D.tracks.forEach((t, k) => {
+        const lane = el($("lanes"), "div", null, "lane");
+        lane.style.setProperty("--t", colors[k]);
+        const pick = el(lane, "button");
+        pick.id = "pick" + k;
+        el(pick, "b", letters[k]);
+        el(pick, "span", t.label);
+        const plot = el(lane, "div", null, "plot"),
+          c = el(plot, "canvas");
+        el(plot, "div", null, "needle");
+        c.tabIndex = 0;
+        c.setAttribute("aria-label", t.label);
+        c.onclick = (e) => {
+          const box = c.getBoundingClientRect();
+          swap(k);
+          seek((lengthS * (e.clientX - box.left)) / box.width);
+          renderEvents();
+        };
+        const btn = el($("switch"), "button", letters[k]);
+        btn.id = "listen" + k;
+        btn.style.setProperty("--t", colors[k]);
+        btn.onclick = pick.onclick = () => swap(k);
+      });
+      for (let i = 0; i <= 4; i++)
+        el($("axis"), "span", stamp(D.start_sample / rate + (lengthS * i) / 4, lengthS < 60));
+      function renderEvents() {
+        const list = $("list");
+        list.replaceChildren();
+        const eligible = events.filter(canMark);
+        const count = targets().length;
+        $("all").disabled = !eligible.length;
+        $("export").disabled = !count || count > 64;
+        txt(
+          "all",
+          flagged.size && flagged.size === eligible.length ? tr("清空", "Clear") : tr("全选 A", "All A"),
+        );
+        txt("export", tr("导出返修单", "Export ticket") + (count ? " · " + count : ""));
+        if (!events.length)
+          el(
+            list,
+            "div",
+            tr(
+              "此窗口没有检出候选。仍可点击波形试听。",
+              "No candidates in this window. Click the waveform to listen.",
+            ),
+            "empty",
+          );
+        events.forEach((e, i) => {
+          const row = el(list, "div", null, "event" + (loop && focus === i ? " active" : "")),
+            btn = el(row, "button", null, "seek");
+          btn.onclick = () => cue(i);
+          el(btn, "span", String(i + 1).padStart(2, "0"), "num");
+          let type = el(btn, "span");
+          el(
+            type,
+            "strong",
+            { quiet: tr("低电平", "Quiet"), jump: tr("采样突变", "Jump"), gap: tr("缺少覆盖", "Gap") }[
+              e.kind
+            ],
+          );
+          el(type, "small", letters[e.k] + "  /  " + e.duration_ms + " ms", "mono");
+          const address = el(btn, "span", e.time, "mono");
+          el(address, "small", "#" + e.start + (e.end > e.start + 1 ? " – " + (e.end - 1) : ""));
+          const shot = e.location.shot;
+          const value = el(
+            btn,
+            "span",
+            e.value === null
+              ? "—"
+              : e.kind === "quiet"
+                ? (e.value === -120 ? "≤ −120" : e.value) + " dBFS"
+                : "Δ " + e.value.toFixed(3),
+            "mono",
+          );
+          el(value, "small", tr("采样 ", "Sample ") + e.first_sample);
+          const source = el(btn, "span", shot ? shot.source : tr("未映射", "Unmapped"));
+          el(source, "small", shot ? tr("源帧 #", "Source #") + shot.source_q : "—");
+          if (canMark(e)) {
+            const mark = el(
+              row,
+              "button",
+              flagged.has(e) ? tr("✓ 已加入", "✓ Added") : tr("+ 返修", "+ Mark"),
+            );
+            press(mark, flagged.has(e));
+            mark.onclick = () => {
+              flagged.has(e) ? flagged.delete(e) : flagged.add(e);
+              renderEvents();
+              $("list").children[i].lastElementChild.focus({ preventScroll: true });
+            };
+          }
+        });
+        const notes = [
+          tr(
+            "点击候选可循环前后各 450 毫秒。仅标记 A 轨，导出范围按整帧计算。",
+            "Select a cue to loop with 450 ms handles. Tickets use whole frames on A only.",
+          ),
+        ];
+        if (!D.tracks[0].complete)
+          notes.push(
+            tr(
+              "A 轨未完整覆盖，请缩小窗口后再导出。",
+              "A has missing samples. Narrow the window before exporting.",
+            ),
+          );
+        if (D.tracks.some((t) => t.truncated))
+          notes.push(tr("每轨仅显示最早的 100 条。", "Only the earliest 100 per track are shown."));
+        if (count > 64) notes.push(tr("最多 64 段。", "At most 64 targets."));
+        txt("notice", notes.join(" "));
+      }
+      function render() {
+        document.documentElement.lang = zh ? "zh" : "en";
+        txt("title", D.title);
+        txt("section", tr("声音审片", "Sound review"));
+        txt("lang", tr("EN", "中文"));
+        txt("heading", tr("待复核", "Candidates"));
+        txt("total", String(events.length).padStart(2, "0"));
+        txt("listen", tr("同位切换", "Monitor"));
+        $("compare").hidden = !dual;
+        txt(
+          "keys",
+          tr("空格 播放 / 暂停　← → 逐帧", "Space Play / pause    ← → Step") +
+            (dual ? tr("　A / B 切轨", "    A / B Switch") : ""),
+        );
+        txt("version", "VibeFilm " + D.engine);
+        $("timing").replaceChildren();
+        for (const item of [
+          "#" + D.window.start + " – " + (D.window.end - 1),
+          lengthS.toFixed(3) + " s",
+          rate / 1000 + " kHz",
+          D.channels === 2 ? tr("立体声", "Stereo") : tr("单声道", "Mono"),
+        ])
+          el($("timing"), "span", item);
+        const d = D.delay;
+        txt(
+          "delay",
+          !dual
+            ? tr("单轨试听 · 点击波形定位", "Single track · Click waveform to seek")
+            : !d
+              ? tr("轨间时差不确定 · 请同位试听", "Inconclusive timing · Compare by ear")
+              : tr("估计时差 · B 相对 A  ", "Estimated B offset vs A  ") +
+                (d.b_later_ms > 0 ? "+" : "") +
+                d.b_later_ms +
+                " ms  ·  " +
+                tr("包络相关 ", "Envelope correlation ") +
+                d.similarity.toFixed(2),
+        );
+        transport();
+        renderEvents();
+        update();
+        paint();
+      }
+      $("lang").onclick = () => {
+        zh = !zh;
+        render();
+      };
+      $("play").onclick = toggle;
+      $("loop").onclick = () => {
+        if (loop) {
+          seek(now());
+          renderEvents();
+        } else cue(Math.max(0, focus));
+      };
+      $("all").onclick = () => {
+        const pool = events.filter(canMark);
+        if (flagged.size === pool.length) flagged.clear();
+        else pool.forEach((e) => flagged.add(e));
+        renderEvents();
+      };
+      $("export").onclick = () => {
+        const { version, source, track, sound_id, window } = D,
+          job = { version, source, track, sound_id, window, targets: targets() };
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(job, null, 2)], { type: "application/json" }));
+        a.download = "sound-" + sound_id + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        const key = e.key.toLowerCase();
+        if (key === " ") {
+          e.preventDefault();
+          if (!e.repeat) toggle();
+        } else if (key === "a" || (dual && key === "b")) swap(Number(key === "b"));
+        else if (key === "arrowright" || key === "arrowleft") {
+          e.preventDefault();
+          const i = frameAt(Math.round(now() * rate)) - D.window.start + (key === "arrowright" ? 1 : -1);
+          stop();
+          seek(D.edges[Math.max(0, Math.min(i, D.edges.length - 2))] / rate);
+          renderEvents();
+        }
+      });
+      window.addEventListener("resize", paint);
+      render();
+    </script>
+  </body>
+</html>

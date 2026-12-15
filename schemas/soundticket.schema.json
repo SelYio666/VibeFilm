@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "Span": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "source": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source",
+      "type": "string"
+    },
+    "track": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+      "title": "Track",
+      "type": "string"
+    },
+    "sound_id": {
+      "pattern": "^[0-9a-f]{24}$",
+      "title": "Sound Id",
+      "type": "string"
+    },
+    "window": {
+      "$ref": "#/$defs/Span"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/$defs/Span"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Targets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "source",
+    "track",
+    "sound_id",
+    "window",
+    "targets"
+  ],
+  "title": "SoundTicket",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
