@@ -49,7 +49,7 @@ def read_json(path, limit=4000000):
     return json.loads(path.read_text("utf-8-sig"))
 
 
-def local(root, relative, *, srt=False):
+def local(root, relative, *, srt=False, wav=False):
     part = Path(relative)
     if (
         part.is_absolute()
@@ -63,6 +63,10 @@ def local(root, relative, *, srt=False):
     path = (root / part).resolve()
     if not path.is_relative_to(root):
         raise ValueError("Outside project directory")
+    if wav:
+        if path.suffix.lower() != ".wav" or not path.is_file():
+            raise ValueError("Expected an existing project-relative WAV file")
+        return path
     if srt:
         if path.suffix.lower() != ".srt" or not path.is_file():
             raise ValueError("Expected an existing project-relative SRT file")

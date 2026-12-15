@@ -18,6 +18,8 @@ import PIL
 from PIL import Image, ImageDraw
 
 from . import __version__
+from .audio import audio_plan, render_tracks
+from .difference import evidence
 from .media import Timeline, digest, fingerprint, folder, local, read_json, write_json
 from .spec import Batch, Notes, Project, Selection, clock, seconds
 from .subtitles import read_srt
@@ -48,6 +50,15 @@ def contact(pairs, dest, columns):
     image.save(dest / "sheet.jpg", quality=88)
 
 
+def template():
+    base = files("vibefilm")
+    return (
+        base.joinpath("viewer.html")
+        .read_text("utf8")
+        .replace("/*@@DESK@@*/", base.joinpath("desk.js").read_text("utf8"))
+    )
+
+
 def viewer(data, dest):
     """Self-contained HTML. Metadata is data, never interpolated markup."""
     images = {}
@@ -57,11 +68,14 @@ def viewer(data, dest):
                 mime = "png" if r["file"].endswith("png") else "jpeg"
                 content = base64.b64encode((dest / r["file"]).read_bytes()).decode("ascii")
                 images[r["file"]] = f"data:image/{mime};base64,{content}"
-    template = files("vibefilm").joinpath("viewer.html").read_text("utf8")
+    clips = {
+        t["file"]: base64.b64encode((dest / t["file"]).read_bytes()).decode("ascii")
+        for t in data["tracks"]
+    }
     payload = json.dumps(
-        dict(data, images=images), ensure_ascii=True, allow_nan=False, separators=(",", ":")
+        dict(data, images=images, clips=clips), ensure_ascii=True, allow_nan=False, separators=(",", ":")
     ).replace("<", r"\u003c")
-    (dest / "review.html").write_text(template.replace("@@DATA@@", payload), encoding="utf8")
+    (dest / "review.html").write_text(template().replace("@@DATA@@", payload), encoding="utf8")
 
 
 class Workflow:
@@ -127,6 +141,7 @@ class Workflow:
             limits=self.config.limits.model_dump(),
             profiles=list(self.config.profiles),
             allow_preview=self.config.allow_preview,
+            track_ids=[x.id for x in self.config.tracks],
             cached=t.cached,
         )
 
@@ -237,9 +252,13 @@ class Workflow:
             version=1,
             engine=__version__,
             libraries={"av": av.__version__, "pillow": PIL.__version__},
-            viewer_digest=digest(files("vibefilm").joinpath("viewer.html").read_text("utf8"))
-            if s.viewer
-            else None,
+            tracks=audio_plan(self.root, v, self.config, rows) if s.listen else [],
+            comparable=bool(
+                ref
+                and v.dimensions(s.width) == ref.dimensions(s.width)
+                and v.info["ratio"] == ref.info["ratio"]
+            ),
+            viewer_digest=digest(template()) if s.viewer else None,
             title=self.config.title,
             source=v.sha,
             reference=ref.sha if ref else None,
@@ -265,6 +284,9 @@ class Workflow:
             first=ns[0],
             last=ns[-1],
             reference_images=len(set(rn)),
+            audio_bytes=sum(t["samples"] * t["channels"] * 2 for t in record["tracks"]),
+            tracks=[t["id"] for t in record["tracks"]],
+            comparable=record["comparable"],
             point=record["frames"][ns.index(record["focus"])],
         )
 
@@ -277,7 +299,14 @@ class Workflow:
         if images > spec.max_images or pixels > spec.max_pixels:
             raise ValueError(f"Batch budget exceeded ({images} images, {pixels} pixels)")
         key = digest([spec.model_dump(), [(label, p["run_id"]) for label, p in plans.items()]])[:24]
-        result = dict(plan_id=key, images=images, pixels=pixels, plans=plans, executed=False)
+        result = dict(
+            plan_id=key,
+            images=images,
+            pixels=pixels,
+            audio_bytes=sum(p["audio_bytes"] for p in plans.values()),
+            plans=plans,
+            executed=False,
+        )
         if expected_plan is None:
             return result
         if key != expected_plan:
@@ -314,6 +343,7 @@ class Workflow:
         cached = dest.exists()
         names = (
             ["manifest.json", "frames.csv"]
+            + [t["file"] for t in record["tracks"]]
             + (["sheet.jpg"] if s.sheet else [])
             + (["review.html"] if s.viewer else [])
         )
@@ -359,6 +389,8 @@ class Workflow:
                     writer.writerow(fields + ["ref_" + k for k in fields])
                     for a, b in pairs:
                         writer.writerow([r.get(k, "") for r in (a, b or {}) for k in fields])
+                if record["tracks"]:
+                    render_tracks(self.root, self.video, self.config, record["tracks"], tmp)
                 if s.sheet:
                     contact(pairs, tmp, s.columns)
                 if s.viewer:
@@ -380,13 +412,23 @@ class Workflow:
             clipped=record["clipped"],
             artifacts={n: (dest / n).relative_to(self.root).as_posix() for n in names},
             point=record["frames"][ns.index(record["focus"])],
+            tracks=[{k: t[k] for k in ("id", "file", "samples", "rate")} for t in record["tracks"]],
+            comparable=record["comparable"],
         )
 
     def handoff(self, notes):
         obj = Notes.model_validate(notes)
         if obj.source != self.video.sha:
             raise ValueError("Source mismatch")
-        _, data = self._load(obj.run_id)
+        folder, data = self._load(obj.run_id)
+        for track in data["tracks"]:
+            path = folder / track["file"]
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or fingerprint(path) != data["hashes"].get(track["file"])
+            ):
+                raise ValueError("Review audio changed; repeat review")
         by_id = {r["frame"]: r for r in data["frames"]}
         items = []
         seen = set()
@@ -395,13 +437,22 @@ class Workflow:
                 raise ValueError("Duplicate note or frame outside review")
             seen.add(note.frame)
             row = by_id[note.frame]
+            if note.track is not None and note.track not in {t["id"] for t in data["tracks"]}:
+                raise ValueError("Track outside review")
             items.append(
                 dict(
                     frame=note.frame,
                     time=row["time"],
                     sample=row["sample"],
                     text=note.text,
-                    selection={
+                    region=note.region.model_dump() if note.region else None,
+                    track=note.track,
+                    evidence=evidence(folder, data, row, note.region),
+                    # Audio windows can include silence before an anchored stem. Keep
+                    # their original bounds rather than silently losing that track.
+                    selection=data["selection"]
+                    if data["tracks"]
+                    else {
                         "frame": note.frame,
                         **(
                             {

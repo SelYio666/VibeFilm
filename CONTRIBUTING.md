@@ -12,7 +12,7 @@ python -m build --wheel
 ```
 
 - Add a small deterministic regression case for time mapping, image selection or transport changes. Use the original geometric generator in `examples/`, not real footage. `tests/test_mcp.py` starts a local stdio client and server; without the extra it skips. The browser is not required for pytest.
-- Manual viewer check: generate the demo; export `--cue contact --profile pair`; disconnect the browser from the network. Test desktop and narrow layouts, switching languages and A/B, pressing arrows and F, jumping to #24 and trying an absent frame. Type a note, download the JSON and run `handoff`. Confirm it points to #24. Keep path and metadata changes out of screenshots.
+- Manual viewer check: generate the demo; export `--cue contact --profile studio`; disconnect the browser from the network. Test desktop and narrow layouts, switching languages and A/B, pressing arrows and F, jumping to #24 and trying an absent frame. Enable the heatmap and draw a box on A. While looping, change tracks without moving the playhead. Compare the hit with the 125 ms delay. Pause at #24, type a note, download the JSON and run `handoff`. Confirm the frame, track, box and changed fraction. Keep path and metadata changes out of screenshots.
 - Keep validation in `spec.py`, frame math in `media.py`, export and cost policies in `workflow.py`, and transports thin. If the wire format changes, update the protocol docs, schemas and version policy together. Never use shell commands from project metadata. When filing a bug, include `doctor`, a synthetic reproduction and expected vs actual frame numbers, not private files.
 
 ## Release checklist

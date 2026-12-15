@@ -2,11 +2,11 @@
 
 **把「大概在六分零六秒」变成一组可核对、可批注、能让 Agent 回到原位的帧。**
 
-A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare two versions; send back exact frame notes. No AI service, account or API key required by the core.
+A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. No AI service, account or API key required by the core.
 
 ![Two versions of the original Orbit test clip: at frame 24 A is centered and B is one frame late.](docs/orbit.png)
 
-**试一帧：** 观察上图十字线。A 在第 24 帧对齐，B 要到第 25 帧。下方命令可以在本地重现这处差别，素材由示例脚本生成。
+**试一帧：** 观察上图十字线。A 在第 24 帧对齐，B 要到第 25 帧。点击「显示差异」，在 A 上用「框选问题」标出圆环。再打开循环，在触点音和延迟版之间切换：同一个声音晚了 125 ms，即样片的 3 帧。所有素材由示例脚本生成。
 
 ## Quickstart · 先跑原创样片
 
@@ -16,11 +16,11 @@ Python 3.11+，在解压后的**仓库根目录**执行。建议先用 `python -
 python -m pip install ".[mcp]"
 python examples/make_demo.py demo
 vibefilm -p demo/vibefilm.json inspect
-vibefilm -p demo/vibefilm.json plan --cue contact --profile pair
-vibefilm -p demo/vibefilm.json review --cue contact --profile pair
+vibefilm -p demo/vibefilm.json plan --cue contact --profile studio
+vibefilm -p demo/vibefilm.json review --cue contact --profile studio
 ```
 
-Use `python -m pip install .` for core only. `python -m vibefilm` works in place of `vibefilm`. The generator refuses to overwrite files; use a fresh folder to repeat it. Use profile `english` instead of `pair` to open in English with time-aligned comparison.
+Use `python -m pip install .` for core only. `python -m vibefilm` works in place of `vibefilm`. The generator refuses to overwrite files; use a fresh folder to repeat it. Use the language selector for English. `studio` includes three aligned tracks. `pair` keeps a small silent comparison. The `english` profile uses time alignment without audio.
 
 1. 从最后一条 JSON 的 `result.artifacts["review.html"]` 取路径，**以配置所在目录为基准**打开。上例在 `demo/.vibefilm/reviews/<run_id>/`。单个 HTML 就能离线查看，切换中英文、A/B 或并排，左右方向键切换已选帧，`F` 回定位帧，`N` 记批注。
 2. 在 #24 写一句「B 晚了一帧，保持 A 不动」，点 **导出批注**。关闭或刷新前需导出。把下载的 JSON 路径传给 `vibefilm -p demo/vibefilm.json handoff notes.json`。返回的 `items[].selection` 可直接交给下轮 `plan`。保留原项目和对应的 `.vibefilm/reviews`，否则不能回传。
@@ -56,7 +56,8 @@ vibefilm -p shots/vibefilm.json review --start 12 --end 36 --step 2
 
 ### 运行边界
 
-- 当前是审片工具，不是自动剪辑器。切点为启发式候选；声轨只报告元数据和逻辑采样位置，**审片页没有声音**。要核验对白或背景音乐，另做同段分轨试听。
+- 面向短窗口审片，不自动剪辑或分离人声。**默认不导出音频**。用 `tracks` 配置主片音轨或已有 PCM16 WAV，再在预设开启 `listen`。生成的 HTML 内含所选画面和声音，分享前请核对权限。详见[音画、框选与回传](docs/studio.md)。
+- 热图比较导出图像，不判断改动好坏。旧配置可继续使用；需要复查旧批注时保留对应的引擎、配置与运行目录，旧版 run ID 不能直接套用到新版。
 - 使用可信的本地项目、缓存和视频。素材、标题、字幕、批注均视为数据。不要把陌生工程作为隔离沙箱运行。单项目推荐一个写入者。
 - 不自动上传。仅在项目明确开启 `allow_preview` 后，MCP `film_preview` 才能向客户端返回单张图。其他工具也可能返回标题、台词、批注及相对路径；外部 Agent 如何转发取决于宿主，私密项目请使用受控宿主。
 - 许可仅覆盖本项目自行编写的代码与示例；不授予用户素材、第三方模型、字体或编解码器的使用权。发布前请独立核对依赖和素材。

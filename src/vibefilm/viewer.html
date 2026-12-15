@@ -416,6 +416,126 @@
       font-size: 13px;
       padding: 5px 10px;
     }
+    #surface {
+      position: absolute;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    #surface.drawing {
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+      outline: 2px dashed var(--accent);
+      outline-offset: -3px;
+    }
+    #delta,
+    #rect {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    #delta {
+      width: 100%;
+      height: 100%;
+    }
+    #rect {
+      border: 2px solid #ffd267;
+      box-shadow:
+        0 0 0 1px #211404,
+        inset 0 0 0 1px #211404;
+      background: #ffd26712;
+    }
+    .compact button {
+      font-size: 13px;
+      padding: 5px 10px;
+      overflow-wrap: anywhere;
+    }
+    #toolsRow {
+      margin: 10px 0 4px;
+      gap: 8px;
+    }
+    button[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #223326;
+    }
+    #sound {
+      border-radius: 8px;
+      border: 1px solid var(--stroke);
+      padding: 11px 13px;
+      margin: 10px 0;
+      background: #151a20;
+    }
+    #waveWrap {
+      position: relative;
+      margin: 10px 0;
+      overflow: hidden;
+      background: #0e1217;
+      border-radius: 4px;
+    }
+    #wave {
+      display: block;
+      width: 100%;
+      height: 54px;
+      cursor: crosshair;
+    }
+    #needle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffcf73;
+      pointer-events: none;
+    }
+    #play {
+      color: #13231a;
+      background: var(--accent);
+      min-width: 66px;
+      font-weight: 600;
+    }
+    #score,
+    #drawHelp,
+    #playError,
+    #sparseHint {
+      color: #ffd07d;
+      font-size: 13px;
+    }
+    #sparseHint {
+      display: block;
+      margin-top: 6px;
+    }
+    #tracks {
+      flex: 1;
+      justify-content: flex-end;
+    }
+    #elapsed {
+      font-size: 12px;
+      color: #bfccd7;
+    }
+    #sound input {
+      accent-color: var(--accent);
+      vertical-align: middle;
+    }
+    #sound label {
+      font-size: 13px;
+    }
+    @media (max-width: 600px) {
+      #tracks {
+        flex-basis: 100%;
+        justify-content: flex-start;
+      }
+      #sound {
+        padding: 9px;
+      }
+      .compact button {
+        padding: 6px 9px;
+      }
+      .tag {
+        top: 5px;
+        left: 5px;
+      }
+    }
   </style>
   <header>
     <div class="identity">
@@ -452,6 +572,10 @@
         <div id="stage">
           <figure id="A">
             <img alt="Frame A" id="ia" />
+            <div id="surface">
+              <canvas id="delta" hidden></canvas>
+              <div id="rect" hidden></div>
+            </div>
             <span class="tag" id="la"></span>
           </figure>
           <figure id="B">
@@ -459,6 +583,15 @@
             <span class="tag" id="lb"></span>
           </figure>
         </div>
+        <div class="row compact" id="toolsRow">
+          <div class="tools">
+            <button id="box" aria-pressed="false"></button>
+            <button id="clearBox" hidden></button>
+            <button id="heat" aria-pressed="false" hidden></button>
+          </div>
+          <span class="mono" id="score"></span>
+        </div>
+        <small id="drawHelp" hidden></small>
         <div class="transport">
           <div class="tools">
             <button id="prev" aria-label="Previous">←</button>
@@ -469,6 +602,29 @@
           <span id="position" class="mono muted"></span>
         </div>
         <input type="range" min="0" value="0" id="seek" aria-label="Frame index" />
+        <section id="sound" class="compact" hidden>
+          <div class="row">
+            <span class="label" id="audioTitle"></span>
+            <div class="tools" id="tracks"></div>
+          </div>
+          <div id="waveWrap">
+            <canvas id="wave" width="1000" height="68" aria-label="Waveform"></canvas>
+            <div id="needle"></div>
+          </div>
+          <div class="row">
+            <div class="tools">
+              <button id="play"></button>
+              <button id="restart"></button>
+              <label>
+                <input id="loop" type="checkbox" />
+                <span id="loopLabel"></span>
+              </label>
+            </div>
+            <span id="elapsed" class="mono"></span>
+          </div>
+          <small id="playError" role="status"></small>
+          <small id="sparseHint" hidden></small>
+        </section>
         <div class="rail" id="rail"></div>
       </div>
       <aside>
@@ -519,6 +675,7 @@
       dirty = false;
     const t = (z, en) => (lang === "zh" ? z : en),
       put = (id, value) => ($(id).textContent = value);
+    /*@@DESK@@*/
     $("lang").value = lang;
     $("mode").hidden = !data.reference;
     $("mode").value = data.reference ? "both" : "a";
@@ -527,19 +684,24 @@
     put("hash", "RUN  " + data.run_id);
     function move(i) {
       idx = Math.max(0, Math.min(frames.length - 1, i));
+      seekFrame();
       render();
     }
     function updateNotes() {
       $("notes").replaceChildren();
-      put("counter", t(`批注 ${notes.size}`, `${notes.size} notes`));
-      for (const n of [...notes.keys()].sort((a, b) => a - b)) {
+      put("counter", t(`批注 ${activeKeys().length}`, `${activeKeys().length} notes`));
+      for (const n of activeKeys()) {
         const btn = document.createElement("button");
         btn.textContent = "#" + n;
-        btn.onclick = () => move(frames.findIndex((f) => f.frame === n));
+        btn.onclick = () => {
+          move(frames.findIndex((f) => f.frame === n));
+          const chosen = tracks.findIndex((t) => t.id === markedTracks.get(n));
+          if (chosen >= 0) selectTrack(chosen);
+        };
         $("notes").append(btn);
       }
       for (const [i, e] of [...$("rail").children].entries())
-        e.classList.toggle("flag", notes.has(frames[i].frame));
+        e.classList.toggle("flag", notes.has(frames[i].frame) || regions.has(frames[i].frame));
     }
     function render() {
       const f = frames[idx],
@@ -547,10 +709,16 @@
       $("stage").dataset.mode = m;
       $("A").hidden = m === "b";
       $("B").hidden = m === "a";
-      $("ia").src = data.images[f.file];
+      if ($("ia").dataset.file !== f.file) {
+        $("ia").src = data.images[f.file];
+        $("ia").dataset.file = f.file;
+      }
       put("la", "A  #" + f.frame);
       if (f.reference) {
-        $("ib").src = data.images[f.reference.file];
+        if ($("ib").dataset.file !== f.reference.file) {
+          $("ib").src = data.images[f.reference.file];
+          $("ib").dataset.file = f.reference.file;
+        }
         put("lb", "B  #" + f.reference.frame + "  " + f.reference.time);
       }
       $("prev").disabled = idx === 0;
@@ -577,6 +745,7 @@
         bar.clientWidth / 2 +
         b.offsetWidth / 2;
       updateNotes();
+      refreshOverlay();
     }
     $("go").onclick = () => {
       const n = $("jump").valueAsNumber,
@@ -593,6 +762,7 @@
       if (e.key === "Enter") $("go").click();
     };
     function labels() {
+      deskLabels();
       put("go", t("跳到帧", "Go to frame"));
       document.documentElement.lang = lang;
       put("export", t("导出批注", "Export notes"));
@@ -647,14 +817,17 @@
       lang = e.target.value;
       labels();
     };
-    $("mode").onchange = render;
+    $("mode").onchange = () => {
+      drawMode(false);
+      render();
+    };
     $("memo").oninput = () => {
       const n = frames[idx].frame,
         x = $("memo").value;
       dirty = true;
       if (x.trim()) notes.set(n, x);
       else notes.delete(n);
-      updateNotes();
+      trackMark();
     };
     document.addEventListener("keydown", (e) => {
       if (
@@ -683,7 +856,7 @@
         version: 1,
         source: data.source,
         run_id: data.run_id,
-        notes: [...notes].sort((a, b) => a[0] - b[0]).map(([frame, text]) => ({ frame, text })),
+        notes: annotations(),
       };
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
@@ -693,11 +866,13 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     };
     window.addEventListener("beforeunload", (e) => {
-      if (dirty && notes.size) {
+      if (dirty && activeKeys().length) {
         e.preventDefault();
         e.returnValue = true;
       }
     });
+    markRegion();
+    setupAudio();
     labels();
   </script>
 </html>

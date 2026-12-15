@@ -51,6 +51,13 @@
     "Limits": {
       "additionalProperties": false,
       "properties": {
+        "max_audio_seconds": {
+          "default": 12,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Audio Seconds",
+          "type": "integer"
+        },
         "max_frames": {
           "default": 48,
           "maximum": 300,
@@ -132,6 +139,11 @@
         "viewer": {
           "default": true,
           "title": "Viewer",
+          "type": "boolean"
+        },
+        "listen": {
+          "default": false,
+          "title": "Listen",
           "type": "boolean"
         },
         "language": {
@@ -259,6 +271,11 @@
           "title": "Viewer",
           "type": "boolean"
         },
+        "listen": {
+          "default": false,
+          "title": "Listen",
+          "type": "boolean"
+        },
         "language": {
           "default": "zh",
           "enum": [
@@ -294,6 +311,77 @@
         }
       },
       "title": "Settings",
+      "type": "object"
+    },
+    "Track": {
+      "additionalProperties": false,
+      "description": "Exactly one input: zero-based audio stream in A, or a local PCM WAV.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 56,
+          "title": "Label",
+          "type": "string"
+        },
+        "stream": {
+          "anyOf": [
+            {
+              "maximum": 63,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stream"
+        },
+        "wav": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wav"
+        },
+        "at_frame": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At Frame"
+        },
+        "delay_ms": {
+          "default": 0,
+          "maximum": 86400000,
+          "minimum": -86400000,
+          "title": "Delay Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Track",
       "type": "object"
     }
   },
@@ -349,6 +437,14 @@
       ],
       "default": null,
       "title": "Reference"
+    },
+    "tracks": {
+      "items": {
+        "$ref": "#/$defs/Track"
+      },
+      "maxItems": 6,
+      "title": "Tracks",
+      "type": "array"
     },
     "cues": {
       "items": {

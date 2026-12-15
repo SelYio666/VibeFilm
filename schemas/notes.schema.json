@@ -9,18 +9,79 @@
           "title": "Frame",
           "type": "integer"
         },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Region"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "track": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track"
+        },
         "text": {
+          "default": "",
           "maxLength": 2048,
-          "minLength": 1,
           "title": "Text",
           "type": "string"
         }
       },
       "required": [
-        "frame",
-        "text"
+        "frame"
       ],
       "title": "Note",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "Normalized edges in displayed A, excluding letterboxing.",
+      "properties": {
+        "x0": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "X0",
+          "type": "number"
+        },
+        "y0": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Y0",
+          "type": "number"
+        },
+        "x1": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "X1",
+          "type": "number"
+        },
+        "y1": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "Region",
       "type": "object"
     }
   },

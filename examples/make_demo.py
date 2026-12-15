@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import struct
+import wave
 from fractions import Fraction
 from pathlib import Path
 
@@ -61,21 +63,47 @@ def generate(path, late=False, ticks=None, start=0):
             container.mux(packet)
 
 
+def tone(path, mixed):
+    """A short tone and a delayed companion, with a quiet bed only in the mix."""
+    rate = 48000
+    samples = bytearray()
+    for n in range(rate * 4):
+        t = n / rate
+        age = t - 1
+        pulse = 0
+        if 0 <= age < 0.22:
+            pulse = 0.34 * math.cos(2 * math.pi * 740 * age) * math.exp(-17 * age)
+        if mixed:
+            pulse += 0.055 * math.sin(2 * math.pi * 165 * t)
+        samples.extend(struct.pack("<h", round(pulse * 32767)))
+    with wave.open(str(path), "wb") as f:
+        f.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        f.writeframes(samples)
+
+
 def demo(folder):
     folder.mkdir(exist_ok=True, parents=True)
     project = folder / "vibefilm.json"
     a = folder / "a.mp4"
     b = folder / "b.mp4"
-    if any(p.exists() for p in (a, b, project)):
+    stems = [folder / "mix.wav", folder / "hit.wav"]
+    if any(p.exists() for p in (a, b, project, *stems)):
         raise FileExistsError("Use a fresh demo directory")
     generate(a)
     generate(b, late=True)
+    tone(stems[0], True)
+    tone(stems[1], False)
     params = {
         "version": 1,
         "allow_preview": True,
         "title": "Orbit • 接触帧对照",
         "video": "a.mp4",
         "reference": "b.mp4",
+        "tracks": [
+            {"id": "mix", "label": "混音 · Mix", "wav": "mix.wav"},
+            {"id": "hit", "label": "触点 · Hit", "wav": "hit.wav"},
+            {"id": "late", "label": "延迟 · +125 ms", "wav": "hit.wav", "delay_ms": 125},
+        ],
         "cues": [
             {"id": "contact", "frame": 24, "title": "Cross the ring"},
             {"id": "night", "time": "00:02.000", "title": "Day → night"},
@@ -83,6 +111,7 @@ def demo(folder):
         "defaults": {"radius": 4, "width": 640, "language": "zh"},
         "scan": {"threshold": 0.25, "min_gap": 6},
         "profiles": {
+            "studio": {"compare": "frame", "format": "png", "listen": True, "radius": 18},
             "pair": {"compare": "frame", "format": "png"},
             "sparse": {"step": 8, "radius": 24, "width": 360},
             "english": {"language": "en", "compare": "time"},

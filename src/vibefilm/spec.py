@@ -6,7 +6,7 @@ import re
 from fractions import Fraction
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Id = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$")]
 Index = Annotated[int, Field(ge=0, le=99999999)]
@@ -54,6 +54,25 @@ class Cue(Spec):
         return self
 
 
+class Track(Spec):
+    """Exactly one input: zero-based audio stream in A, or a local PCM WAV."""
+
+    id: Id
+    label: str = Field(default="", max_length=56)
+    stream: int | None = Field(default=None, ge=0, le=63)
+    wav: str | None = Field(default=None, min_length=1, max_length=1024)
+    at_frame: Index | None = None
+    delay_ms: int = Field(default=0, ge=-86_400_000, le=86_400_000)
+
+    @model_validator(mode="after")
+    def source(self):
+        if (self.stream is None) == (self.wav is None):
+            raise ValueError("Track needs stream or wav, not both")
+        if self.stream is not None and self.at_frame is not None:
+            raise ValueError("Only a WAV can be placed at a specific frame")
+        return self
+
+
 class Options(Spec):
     """Profile override. Only explicitly supplied keys are applied."""
 
@@ -65,6 +84,7 @@ class Options(Spec):
     columns: int = Field(default=4, ge=1, le=8)
     sheet: bool = True
     viewer: bool = True
+    listen: bool = False
     language: Literal["zh", "en"] = "zh"
     compare: Literal["off", "time", "frame"] = "off"
     offset_ms: int = Field(default=0, ge=-86400000, le=86400000)
@@ -87,6 +107,7 @@ class Scan(Spec):
 
 
 class Limits(Spec):
+    max_audio_seconds: int = Field(default=12, ge=1, le=30)
     max_frames: int = Field(default=48, ge=1, le=300)
     max_pixels: int = Field(default=64000000, ge=100000, le=250000000)
     max_index_frames: int = Field(default=300000, ge=1, le=2000000)
@@ -99,6 +120,7 @@ class Project(Spec):
     allow_preview: bool = False
     subtitles: str | None = Field(default=None, min_length=1, max_length=1024)
     reference: str | None = Field(default=None, min_length=1, max_length=1024)
+    tracks: list[Track] = Field(default_factory=list, max_length=6)
     cues: list[Cue] = Field(default_factory=list, max_length=5000)
     scan: Scan = Field(default_factory=Scan)
     defaults: Settings = Field(default_factory=Settings)
@@ -109,7 +131,11 @@ class Project(Spec):
     def valid(self):
         if len({x.id for x in self.cues}) != len(self.cues):
             raise ValueError("Duplicate cue id")
+        if len({t.id for t in self.tracks}) != len(self.tracks):
+            raise ValueError("Duplicate track id")
         for config in [self.defaults, *[self.settings(k) for k in self.profiles]]:
+            if config.listen and not self.tracks:
+                raise ValueError("listen requires at least one track")
             if config.compare != "off" and not self.reference:
                 raise ValueError("Comparison requires reference")
         return self
@@ -162,16 +188,32 @@ class Batch(Spec):
     max_pixels: int = Field(default=96_000_000, ge=100_000, le=250_000_000)
 
 
+class Region(Spec):
+    """Normalized edges in displayed A, excluding letterboxing."""
+
+    x0: float = Field(ge=0, lt=1)
+    y0: float = Field(ge=0, lt=1)
+    x1: float = Field(gt=0, le=1)
+    y1: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def positive(self):
+        if self.x0 >= self.x1 or self.y0 >= self.y1:
+            raise ValueError("Region needs positive width and height")
+        return self
+
+
 class Note(Spec):
     frame: Index
-    text: str = Field(min_length=1, max_length=2048)
+    region: Region | None = None
+    track: Id | None = None
+    text: str = Field(default="", max_length=2048)
 
-    @field_validator("text")
-    @classmethod
-    def nonempty(cls, v):
-        if not v.strip():
+    @model_validator(mode="after")
+    def nonempty(self):
+        if not self.text.strip() and self.region is None:
             raise ValueError("Empty note")
-        return v
+        return self
 
 
 class Notes(Spec):

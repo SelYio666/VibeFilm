@@ -1,5 +1,7 @@
 # 配置与协议 · v1
 
+音轨、局部框选、热图和批注证据见 [Studio](studio.md)。项目与纯文本批注沿用 `version: 1`；新选项按需启用。旧引擎会拒绝新增字段。
+
 ## 一个可改的项目
 
 `vibefilm.json` 是 UTF-8 JSON。必填 `version` 与 `video`，其余按需开启。下面假定两个视频和字幕都在本地；没有的文件应删除对应字段和依赖它的 profile。
@@ -54,6 +56,7 @@
 | 图像 | `width=800`（120–3840，不超过旋转后的源宽），`format=jpg` 或 `png`，`quality=90`（40–100，仅 JPEG）。PNG 仍可能经过色彩转换和缩放，不保证与编码像素等同 |
 | 报告 | `sheet=true`、`columns=4`（1–8）、`viewer=true`、`language=zh` 或 `en`。禁用两份报告仍会导出帧图、CSV 与 manifest |
 | 对照 | `compare=off/frame/time`，非 off 需 reference。frame 按相同帧号；time 在 A 的帧起点加 `offset_ms`（默认 0，正值取更晚的 B），落在 B 的哪个显示区间就取哪帧。越界拒绝，不冻结末帧、不自动校准 |
+| 试听 | `listen=false`。最多 6 条轨道，`limits.max_audio_seconds=12`（1–30 秒）。`plan` 报告 tracks 和 audio_bytes，音频按各轨原采样率输出 |
 | 声音坐标 | `sample_rate=48000`（8000–384000），`sample=round(相对时间×采样率)`。不计音轨起始偏移、编码延迟、剪辑变速和静音补齐，不等于源音频解码下标 |
 | 扫描 | `cuts=true`，相邻帧 64×36 灰度平均绝对差除以 255，`threshold=0.2`，`min_gap=10` 帧内保留较强者。闪光/摇镜可能误报，暗场/渐变可能漏报；`hash_on_read=true` 每次打开重新核源哈希 |
 | 预算 | `max_frames=48` 限主片选帧数（最高 300）；`max_pixels=64000000` 计 A 和去重后的 B 帧图，不含解码、拼图、内嵌图等额外内存；`max_index_frames=300000` 按每条视频计。不是 CPU、磁盘或内存隔离 |
@@ -63,7 +66,7 @@
 - `t[n]=(pts[n]-pts[0])×time_base`。采用 `t[n] ≤ t < t[n+1]`。最后一帧优先用帧时长，再考虑流的末端，再不行才用前一间隔估算并标 `tail_estimated`。`time_q` 与 `end_q` 为有理数秒；`time` 四舍到毫秒仅供显示，**不要把它再解析来找原帧**。章节起点距下一帧不超过 0.5 ms 时对齐下一帧，普通时间查询无此补偿。
 - CLI 正常命令返回 UTF-8 JSON `{"ok":true,"result":...}`；运行期校验错误返回 `ok:false`、`error` 与退出码 1。参数语法错误走 argparse 和 stderr；`serve` 的 stdout 仅用于 MCP。`-p` 放在子命令之前。`--selection -` 从 stdin 接受至多 64 KiB JSON，不能和 selector 参数混用。
 - 首次扫描写入 `.vibefilm/index/`，同工程按文件状态和设置复用。`plan` 可建索引，不写选帧。输出路径相对项目目录：`.vibefilm/reviews/<run_id>/`。重复导出校验内容和文件列表中预期项的哈希，损坏时先人工移走该次结果再重跑。缓存与 manifest 不是签名或权限系统。新版本引擎或配置变动可能使旧批注不能回放；保留原配置、引擎版本和审片目录。
-- `handoff` 核对 `version/source/run_id`、帧号范围和重复帧。每帧一条、最多 2048 字符。输出是标注帧附近的下一轮选帧建议，不是可执行补丁。范围任务会转为点选；要逐帧放大稀疏样本，显式覆盖 `step:1` 并缩小 `radius`。
+- `handoff` 核对 `version/source/run_id`、帧号范围和重复帧。每帧一条、最多 2048 字符。输出是标注帧附近的下一轮选帧建议，不是可执行补丁。纯画面范围任务会转为点选，有声任务则保留原窗口和轨道，使用 `items[].frame` 跳到批注帧；要逐帧放大稀疏样本，显式覆盖 `step:1` 并缩小 `radius`。
 - 批量：参见 [review.batch.json](../examples/review.batch.json)。1–16 个有名称的任务，默认总上限 96 张帧图、9600 万像素；还受每个任务上限约束。`batch FILE` 先计划，核对后 `batch FILE --execute PLAN_ID`。ID 只防参数漂移，不代替用户授权。每组单独提交，中断后用相同参数重跑可复用之前完成的组，不提供跨组事务。
 
 ## MCP 和 Python

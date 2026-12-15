@@ -50,6 +50,14 @@ def test_stdio(tmp_path):
             }
             assert (await call("handoff", notes=packet))["items"][0]["frame"] == 23
             assert (await client.call_tool("film_plan", {"selection": {"frame": -1}})).isError
+            audio = await call("review", selection={"frame": 24, "profile": "studio", "radius": 3})
+            assert audio["tracks"][1]["id"] == "hit" and "clips" not in audio
+            packet["run_id"] = audio["run_id"]
+            packet["notes"] = [
+                {"frame": 24, "track": "hit", "region": {"x0": 0.25, "y0": 0.25, "x1": 0.75, "y1": 0.75}}
+            ]
+            item = (await call("handoff", notes=packet))["items"][0]
+            assert item["evidence"]["changed_pixels"] > 0 and item["track"] == "hit"
             preview = await client.call_tool("film_preview", {"frame": 24})
             assert preview.content[0].type == "image" and preview.content[0].mimeType == "image/jpeg"
             write_json(p, read_json(p) | {"allow_preview": False})
