@@ -27,7 +27,7 @@ def test_stdio(tmp_path):
         async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
             await client.initialize()
             tools = await client.list_tools()
-            assert len(tools.tools) == 16
+            assert len(tools.tools) == 19
 
             async def call(name, **data):
                 result = await client.call_tool("film_" + name, data)
@@ -36,6 +36,17 @@ def test_stdio(tmp_path):
 
             meta = await call("inspect")
             assert meta["frames"] == 96
+            req = dict(
+                version=1,
+                selection=dict(frame=24, profile="studio"),
+                tracks=["hit"],
+                question="Check timing",
+            )
+            key = (await call("packet_plan", request=req))["plan_id"]
+            exported = await call("packet_export", request=req, plan_id=key)
+            assert "evidence.zip" in exported["artifacts"] and "media" not in exported
+            reply = dict(version=1, packet_id=key, notes=[dict(frame=24, track="T1", text="Verify")])
+            assert (await call("packet_notes", notes=reply))["items"][0]["track"] == "hit"
             job = dict(
                 version=1,
                 steps=[

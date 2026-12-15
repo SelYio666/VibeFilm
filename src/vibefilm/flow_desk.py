@@ -17,7 +17,7 @@ from .media import digest
 def evidence(w, spec, snapshot):
     nums = []
     for s, info in zip(spec.steps, snapshot["steps"], strict=True):
-        if s.op == "review":
+        if s.op in ("review", "packet"):
             frames = [info["focus"]]
         elif s.op in ("verify", "patch", "sound_verify"):
             frames = [(r.start + r.end - 1) // 2 for r in s.ticket.targets[:6]]
@@ -87,6 +87,7 @@ def export(w, spec, snapshot, directory):
         auditId=binding(w),
         canPatch=bool(w.config.frame_patches),
         hasRef=bool(w.ref),
+        hasAudio=bool(w.video.info["audio"]),
         profiles=list(w.config.profiles),
         tracks=[t.id for t in w.config.tracks],
         title=w.config.title,

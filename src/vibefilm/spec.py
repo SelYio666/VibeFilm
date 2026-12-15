@@ -317,6 +317,32 @@ class Notes(Spec):
     notes: list[Note] = Field(max_length=300)
 
 
+class Packet(Spec):
+    version: Literal[1]
+    selection: Selection
+    tracks: list[Id] = Field(max_length=2)
+    question: str = Field(min_length=1, max_length=600)
+    max_bytes: int = Field(default=12_000_000, ge=1024, le=24_000_000)
+
+    @model_validator(mode="after")
+    def explicit(self):
+        if not self.question.strip() or len(self.tracks) != len(set(self.tracks)):
+            raise ValueError("Use a review question and distinct track IDs (or [] for pictures only)")
+        return self
+
+
+class PacketNotes(Spec):
+    version: Literal[1]
+    packet_id: str = Field(pattern="^[0-9a-f]{24}$")
+    notes: list[Note] = Field(max_length=300)
+
+
+class PacketStep(Spec):
+    id: Id
+    op: Literal["packet"]
+    request: Packet
+
+
 class ReviewStep(Spec):
     id: Id
     op: Literal["review"]
@@ -351,7 +377,14 @@ class SoundStep(Spec):
 
 class CheckStep(Spec):
     id: Id
-    op: Literal["verify", "patch"]
+    op: Literal["verify"]
+    ticket: Repair
+
+
+class PatchStep(Spec):
+    id: Id
+    op: Literal["patch"]
+    audio_track: Id | None = None
     ticket: Repair
 
 
@@ -363,7 +396,8 @@ class AudioCheckStep(Spec):
 
 
 FlowStep = Annotated[
-    ReviewStep | AuditStep | SoundStep | CheckStep | AudioCheckStep, Field(discriminator="op")
+    ReviewStep | AuditStep | SoundStep | CheckStep | PatchStep | AudioCheckStep | PacketStep,
+    Field(discriminator="op"),
 ]
 
 

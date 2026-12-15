@@ -96,10 +96,7 @@
           "type": "string"
         },
         "op": {
-          "enum": [
-            "verify",
-            "patch"
-          ],
+          "const": "verify",
           "title": "Op",
           "type": "string"
         },
@@ -113,6 +110,112 @@
         "ticket"
       ],
       "title": "CheckStep",
+      "type": "object"
+    },
+    "Packet": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "selection": {
+          "$ref": "#/$defs/Selection"
+        },
+        "tracks": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Tracks",
+          "type": "array"
+        },
+        "question": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "max_bytes": {
+          "default": 12000000,
+          "maximum": 24000000,
+          "minimum": 1024,
+          "title": "Max Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "selection",
+        "tracks",
+        "question"
+      ],
+      "title": "Packet",
+      "type": "object"
+    },
+    "PacketStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "packet",
+          "title": "Op",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/Packet"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "request"
+      ],
+      "title": "PacketStep",
+      "type": "object"
+    },
+    "PatchStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "patch",
+          "title": "Op",
+          "type": "string"
+        },
+        "audio_track": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Track"
+        },
+        "ticket": {
+          "$ref": "#/$defs/Repair"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "ticket"
+      ],
+      "title": "PatchStep",
       "type": "object"
     },
     "Repair": {
@@ -477,7 +580,8 @@
         "discriminator": {
           "mapping": {
             "audit": "#/$defs/AuditStep",
-            "patch": "#/$defs/CheckStep",
+            "packet": "#/$defs/PacketStep",
+            "patch": "#/$defs/PatchStep",
             "review": "#/$defs/ReviewStep",
             "sound": "#/$defs/SoundStep",
             "sound_verify": "#/$defs/AudioCheckStep",
@@ -499,7 +603,13 @@
             "$ref": "#/$defs/CheckStep"
           },
           {
+            "$ref": "#/$defs/PatchStep"
+          },
+          {
             "$ref": "#/$defs/AudioCheckStep"
+          },
+          {
+            "$ref": "#/$defs/PacketStep"
           }
         ]
       },

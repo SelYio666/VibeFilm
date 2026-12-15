@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>VibeFilm · 音画审片包</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --lime: #c7ee93;
+        --blue: #95caf7;
+        --ink: #ecf0f4;
+        --soft: #a6afbb;
+        --line: #30373e;
+        --panel: #181c21;
+        --mono: ui-monospace, Consolas, monospace;
+        font:
+          14px/1.55 system-ui,
+          "Microsoft YaHei",
+          sans-serif;
+        background: #101317;
+        color: var(--ink);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1320px;
+        padding: 0 4vw 24px;
+        margin: auto;
+      }
+      header,
+      .row,
+      .brand,
+      .bar,
+      .controls,
+      .wave,
+      .strip,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header,
+      footer,
+      .row,
+      .bar {
+        justify-content: space-between;
+      }
+      header {
+        height: 68px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 19px;
+        letter-spacing: -0.6px;
+        font-weight: 730;
+      }
+      .mark {
+        display: inline-block;
+        width: 22px;
+        height: 19px;
+        transform: skew(-20deg);
+        background: repeating-linear-gradient(to right, var(--lime) 0 5px, transparent 5px 8px);
+        margin-left: 4px;
+      }
+      .tag,
+      .small,
+      small,
+      footer,
+      summary {
+        color: var(--soft);
+        font-size: 12px;
+      }
+      .tag,
+      .number,
+      code,
+      time {
+        font-family: var(--mono);
+      }
+      .tag {
+        letter-spacing: 1.5px;
+      }
+      .tag i {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin: 0 6px;
+        background: var(--lime);
+        border-radius: 50%;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0;
+        letter-spacing: -0.5px;
+      }
+      .bar {
+        margin: 22px 0 16px;
+      }
+      .bar span {
+        color: var(--soft);
+        font-size: 13px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(310px, 30%);
+        gap: 22px;
+      }
+      section,
+      aside {
+        min-width: 0;
+      }
+      .stage {
+        background: #060709;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+      }
+      .stage img {
+        width: 100%;
+        aspect-ratio: 16/9;
+        max-height: 50vh;
+        display: block;
+        object-fit: contain;
+      }
+      .controls {
+        padding: 12px 0;
+        flex-wrap: wrap;
+      }
+      .controls time {
+        margin-left: auto;
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .number {
+        font-size: 17px;
+        color: var(--lime);
+      }
+      button,
+      select,
+      textarea {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 8px 13px;
+        font: inherit;
+        color: inherit;
+        background: #1d2229;
+      }
+      button,
+      summary,
+      select {
+        cursor: pointer;
+      }
+      button:hover:not(:disabled),
+      button:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        border-color: var(--lime);
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .strong {
+        color: #171c15;
+        background: var(--lime);
+        border-color: var(--lime);
+        font-weight: 660;
+      }
+      #play {
+        min-width: 96px;
+      }
+      .strip {
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #414951 transparent;
+        padding-bottom: 6px;
+        gap: 5px;
+      }
+      .thumb {
+        padding: 2px 2px 3px;
+        flex: none;
+        font: 11px/1.35 var(--mono);
+        color: var(--soft);
+        border-radius: 5px;
+        position: relative;
+      }
+      .thumb img {
+        display: block;
+        width: 82px;
+        height: 46px;
+        object-fit: contain;
+        background: #08090b;
+        border-radius: 3px;
+        margin-bottom: 3px;
+      }
+      .thumb[aria-current="true"] {
+        border-color: var(--lime);
+        color: var(--lime);
+        background: #293126;
+      }
+      .thumb.marked:after {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--blue);
+        position: absolute;
+        right: 6px;
+        bottom: 8px;
+      }
+      .wave {
+        padding: 7px 0;
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+      }
+      .wave button {
+        padding: 4px 0;
+        width: 54px;
+        flex: none;
+        font: 13px var(--mono);
+      }
+      .wave.on button {
+        color: var(--blue);
+        border-color: var(--blue);
+        background: #1c2a35;
+      }
+      .rail {
+        flex: 1;
+        position: relative;
+        height: 40px;
+        min-width: 0;
+      }
+      .rail canvas,
+      .rail input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      .rail input {
+        opacity: 0;
+        cursor: crosshair;
+      }
+      .rail:focus-within {
+        outline: 1px solid var(--blue);
+      }
+      .rail b {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        left: var(--cursor);
+        background: var(--lime);
+        pointer-events: none;
+      }
+      .rate {
+        font: 12px var(--mono);
+        min-width: 56px;
+        text-align: right;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 21px;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0;
+      }
+      #question {
+        font-size: 17px;
+        margin: 10px 0 18px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+      }
+      hr {
+        border: none;
+        border-top: 1px solid var(--line);
+        margin: 18px 0;
+      }
+      .row select {
+        font-size: 12px;
+        padding: 5px 9px;
+        max-width: 48%;
+      }
+      textarea {
+        display: block;
+        resize: vertical;
+        width: 100%;
+        min-height: 118px;
+        margin: 12px 0 8px;
+        background: #111519;
+        padding: 11px;
+        line-height: 1.6;
+      }
+      textarea::placeholder {
+        color: #929ba7;
+      }
+      #download {
+        width: 100%;
+        margin-top: 16px;
+      }
+      #marks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #marks button {
+        margin-top: 8px;
+        padding: 4px 9px;
+        font: 13px var(--mono);
+        color: var(--blue);
+      }
+      .action {
+        font-size: 12px;
+        background: none;
+        padding: 4px 8px;
+        color: var(--soft);
+      }
+      details {
+        margin-top: 16px;
+      }
+      #prompt {
+        white-space: pre-wrap;
+        line-height: 1.7;
+        font-size: 13px;
+      }
+      footer {
+        margin-top: 19px;
+        border-top: 1px solid var(--line);
+        padding-top: 15px;
+        flex-wrap: wrap;
+      }
+      #notice {
+        color: var(--blue);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        main {
+          padding: 0 4vw 24px;
+        }
+        .panel {
+          padding: 18px;
+        }
+        .stage img {
+          max-height: none;
+        }
+      }
+      @media (max-width: 560px) {
+        header {
+          height: 56px;
+        }
+        .bar {
+          margin: 12px 0;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        .bar span,
+        .tag {
+          font-size: 11px;
+        }
+        .controls {
+          gap: 6px;
+        }
+        .controls button {
+          padding: 7px 10px;
+        }
+        .controls time,
+        .number {
+          font-size: 12px;
+        }
+        #play {
+          min-width: 74px;
+          font-size: 12px;
+        }
+        .controls #focus {
+          font-size: 12px;
+          padding: 7px;
+        }
+        .rate {
+          display: none;
+        }
+        .thumb img {
+          width: 62px;
+          height: 35px;
+        }
+        #question {
+          font-size: 16px;
+        }
+        .tag {
+          letter-spacing: 0.3px;
+        }
+      }
+      #playOptions {
+        margin: 8px 0 10px;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      #playOptions label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+      #playOptions input {
+        accent-color: var(--lime);
+        margin: 0;
+      }
+      #speed {
+        padding: 3px 5px;
+        font-size: 12px;
+      }
+      #samples {
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <i class="mark"></i>
+          VibeFilm
+        </div>
+        <div class="tag">
+          <i></i>
+          OFFLINE / REVIEW PACKET
+        </div>
+      </header>
+      <div class="bar">
+        <h1>音画审片包</h1>
+        <span id="range"></span>
+      </div>
+      <div class="grid">
+        <section aria-label="逐帧检查与分轨试听">
+          <div class="stage"><img id="still" alt="当前帧" /></div>
+          <div class="controls">
+            <button class="strong" id="play">▶ 播放</button>
+            <button id="prev" aria-label="上一张">◀</button>
+            <button id="next" aria-label="下一张">▶</button>
+            <button id="focus">焦点</button>
+            <time id="time"></time>
+            <strong class="number" id="frame"></strong>
+          </div>
+          <div id="strip" class="strip"></div>
+          <div id="waves"></div>
+          <div class="row" id="playOptions">
+            <label class="small">
+              <input type="checkbox" id="loop" />
+              循环片段
+            </label>
+            <code class="small" id="samples"></code>
+            <select id="speed" aria-label="播放速度">
+              <option value="1">1.0 ×</option>
+              <option value="0.5">0.5 ×</option>
+              <option value="0.25">0.25 ×</option>
+            </select>
+          </div>
+          <div class="small" id="legend"></div>
+          <div id="notice" role="status"></div>
+        </section>
+        <aside>
+          <div class="panel">
+            <div class="row">
+              <span class="tag">REVIEW / 审片问题</span>
+              <button class="action" id="copyPrompt">保存提示词</button>
+            </div>
+            <p id="question"></p>
+            <div class="row small">
+              <span id="scope"></span>
+              <code id="duration"></code>
+            </div>
+            <hr />
+            <div class="row">
+              <h2 id="noteTitle">帧批注</h2>
+              <select id="track" aria-label="批注所属轨道">
+                <option value="">画面 / 综合</option>
+              </select>
+            </div>
+            <textarea
+              id="text"
+              maxlength="2048"
+              aria-label="审片记录"
+              placeholder="看见了什么？听到了什么？写下依据或仍需确认的地方。"
+            ></textarea>
+            <div class="row">
+              <small>切帧保留本页草稿</small>
+              <button class="action" id="clear">清除此帧</button>
+            </div>
+            <div id="marks"></div>
+            <button id="download" class="strong">导出批注</button>
+            <p class="small">关闭前请导出 JSON。交回工程即可还原帧号和轨道，不会自动修改影片。</p>
+            <details>
+              <summary>给多模态模型的提示词</summary>
+              <div id="prompt"></div>
+            </details>
+          </div>
+        </aside>
+      </div>
+      <footer>
+        <span>仅在本机播放 · 未上传素材</span>
+        <code id="id"></code>
+      </footer>
+    </main>
+    <script id="data" type="application/json">
+      @@DATA@@
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        data = JSON.parse($("data").textContent),
+        { manifest: m, media, times, prompt } = data,
+        rows = m.frames,
+        ids = Object.keys(m.tracks),
+        total = times.at(-1),
+        focus = rows.findIndex((r) => r.frame === m.focus),
+        notes = new Map(),
+        buttons = [],
+        players = new Map();
+      const add = (p, tag, text, cls) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        p.append(e);
+        return e;
+      };
+      let idx = -1,
+        active = ids[0],
+        running = false,
+        offset = 0,
+        raf = 0,
+        start = 0,
+        seq = 0;
+      const sparse = rows.some((r, i) => i && r.frame !== rows[i - 1].frame + 1);
+      $("range").textContent =
+        `#${rows[0].frame} – #${rows.at(-1).frame}　/　${rows.length} 张${sparse ? "抽帧" : "连续帧"}`;
+      $("question").textContent = m.question;
+      $("scope").textContent = ids.length ? `${ids.length} 条音轨 · PCM 16 bit` : "仅含画面";
+      $("duration").textContent = total.toFixed(3) + " s";
+      $("prompt").textContent = prompt;
+      $("id").textContent = "ID / " + m.packet_id;
+      $("legend").textContent =
+        (sparse ? "抽样间隔内停留在上一张图，不代表原片持帧。" : "← → 逐张查看。") +
+        (ids.length ? "点击轨号切换试听，点击波形定位。" : "");
+      $("track").hidden = !ids.length;
+      for (const [i, r] of rows.entries()) {
+        const b = add($("strip"), "button", null, "thumb"),
+          img = add(b, "img");
+        img.alt = "";
+        img.src = `data:image/${r.file.endsWith(".png") ? "png" : "jpeg"};base64,${media[r.file]}`;
+        add(b, "span", "#" + r.frame);
+        b.onclick = () => jump(i);
+        buttons.push(b);
+      }
+      function peaks(canvas, track) {
+        const str = atob(media[track.file]),
+          bytes = Uint8Array.from(str, (c) => c.charCodeAt(0)),
+          pcm = new DataView(bytes.buffer, 44),
+          n = track.samples * track.channels;
+        const w = (canvas.width = 1200),
+          h = (canvas.height = 84),
+          ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#88b6d9";
+        for (let x = 0; x < w; x += 3) {
+          let peak = 0;
+          for (let j = Math.floor((x * n) / w); j < Math.floor(((x + 3) * n) / w); j++)
+            peak = Math.max(peak, Math.abs(pcm.getInt16(j * 2, true)));
+          const v = Math.max(1, Math.round((Math.sqrt(peak / 32768) * h) / 2));
+          ctx.fillRect(x, h / 2 - v, 2, 2 * v);
+        }
+      }
+      for (const id of ids) {
+        const t = m.tracks[id],
+          a = new Audio("data:audio/wav;base64," + media[t.file]);
+        a.preload = "auto";
+        const line = add($("waves"), "div", null, "wave"),
+          btn = add(line, "button", id),
+          rail = add(line, "div", null, "rail"),
+          canvas = add(rail, "canvas"),
+          seek = add(rail, "input");
+        add(rail, "b");
+        add(line, "span", `${t.rate / 1000} kHz`, "rate");
+        seek.type = "range";
+        seek.min = 0;
+        seek.max = total;
+        seek.step = "any";
+        seek.setAttribute("aria-label", id + " 时间位置");
+        peaks(canvas, t);
+        players.set(id, { a, line, seek, btn });
+        btn.onclick = () => change(id, position());
+        seek.oninput = () => change(id, Number(seek.value));
+        add($("track"), "option", id + " 音轨").value = id;
+      }
+      function highlight() {
+        for (const [k, { line, btn }] of players) {
+          line.classList.toggle("on", k === active);
+          btn.setAttribute("aria-pressed", k === active);
+        }
+      }
+      function scrollToFrame() {
+        const b = buttons[idx];
+        const strip = $("strip"),
+          pos = b.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+        if (pos < 0 || pos + b.offsetWidth > strip.clientWidth)
+          strip.scrollLeft += pos - (strip.clientWidth - b.offsetWidth) / 2;
+      }
+      window.addEventListener("resize", scrollToFrame);
+      const speed = () => Number($("speed").value);
+      function show(i) {
+        if (i === idx) return;
+        if (idx >= 0) buttons[idx].setAttribute("aria-current", "false");
+        idx = i;
+        const r = rows[i],
+          b = buttons[i];
+        b.setAttribute("aria-current", "true");
+        $("still").src = b.querySelector("img").src;
+        $("still").alt = "显示帧 #" + r.frame;
+        scrollToFrame();
+        $("time").textContent = r.time;
+        $("frame").textContent = "#" + r.frame;
+        $("prev").disabled = i === 0;
+        $("next").disabled = i === rows.length - 1;
+        $("noteTitle").textContent = "批注 · #" + r.frame;
+        $("text").value = notes.get(i)?.text || "";
+        $("track").value = notes.get(i)?.track || "";
+      }
+      function cursor(t) {
+        offset = Math.min(total, Math.max(0, t));
+        show(
+          Math.max(
+            0,
+            rows.findLastIndex((r, i) => times[i] <= offset + 1e-7),
+          ),
+        );
+        document.documentElement.style.setProperty("--cursor", (offset / total) * 100 + "%");
+        if (active) {
+          const [a, b] = rows[idx].samples[active];
+          $("samples").textContent = `${active} · [${a}, ${b})`;
+          $("samples").title = "当前显示帧在包内 WAV 的采样区间（终点不含）";
+        }
+        for (const p of players.values()) p.seek.value = offset;
+      }
+      function position() {
+        return running
+          ? active
+            ? players.get(active).a.currentTime
+            : ((performance.now() - start) / 1000) * speed()
+          : offset;
+      }
+      function pause() {
+        const at = position();
+        seq++;
+        running = false;
+        for (const p of players.values()) p.a.pause();
+        cancelAnimationFrame(raf);
+        cursor(at);
+        $("play").textContent = "▶ 播放";
+      }
+      function tick() {
+        if (!running) return;
+        const t = position();
+        if (t >= total || (active && players.get(active).a.ended)) {
+          pause();
+          cursor(total);
+          if ($("loop").checked) play();
+          return;
+        }
+        cursor(t);
+        raf = requestAnimationFrame(tick);
+      }
+      async function play() {
+        if (offset >= total) cursor(0);
+        const token = ++seq;
+        $("notice").textContent = "";
+        try {
+          if (active) {
+            const a = players.get(active).a;
+            a.playbackRate = speed();
+            a.currentTime = offset;
+            await a.play();
+          }
+          if (token !== seq) return;
+          start = performance.now() - (offset * 1000) / speed();
+          running = true;
+          $("play").textContent = "Ⅱ 暂停";
+          tick();
+        } catch (e) {
+          if (token === seq) {
+            pause();
+            $("notice").textContent = "当前浏览器不能播放这条音轨，请打开包内 WAV。";
+          }
+        }
+      }
+      $("speed").onchange = () => {
+        if (!running) return;
+        if (active) players.get(active).a.playbackRate = speed();
+        else start = performance.now() - (offset * 1000) / speed();
+      };
+      function change(id, t) {
+        const resume = running;
+        pause();
+        active = id;
+        highlight();
+        cursor(t);
+        if (resume && offset < total) play();
+      }
+      function jump(i) {
+        pause();
+        cursor(times[Math.max(0, Math.min(rows.length - 1, i))]);
+      }
+      $("prev").onclick = () => jump(idx - 1);
+      $("next").onclick = () => jump(idx + 1);
+      $("focus").onclick = () => jump(focus);
+      $("play").onclick = () => (running ? pause() : play());
+      document.onkeydown = (e) => {
+        if (
+          e.target.matches("input,select,textarea") ||
+          (e.target.matches("button") && e.key === " ") ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey
+        )
+          return;
+        if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+          e.preventDefault();
+          if (e.key === " ") $("play").click();
+          else jump(idx + (e.key === "ArrowRight" ? 1 : -1));
+        }
+      };
+      function record() {
+        const text = $("text").value.trim(),
+          track = $("track").value;
+        if (text) notes.set(idx, { frame: rows[idx].frame, text, ...(track ? { track } : {}) });
+        else notes.delete(idx);
+        buttons[idx].classList.toggle("marked", !!text);
+        $("marks").replaceChildren();
+        for (const i of [...notes.keys()].sort((a, b) => a - b))
+          add($("marks"), "button", "#" + rows[i].frame).onclick = () => jump(i);
+        $("download").textContent = `导出批注 JSON · ${notes.size}`;
+      }
+      $("text").onfocus = pause;
+      $("track").onfocus = pause;
+      $("text").oninput = record;
+      $("track").onchange = record;
+      $("clear").onclick = () => {
+        pause();
+        $("text").value = "";
+        $("track").value = "";
+        record();
+      };
+      function save(text, name) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+      $("download").onclick = () =>
+        save(
+          JSON.stringify(
+            {
+              version: 1,
+              packet_id: m.packet_id,
+              notes: [...notes.values()].sort((a, b) => a.frame - b.frame),
+            },
+            null,
+            2,
+          ),
+          "packet-notes.json",
+        );
+      $("copyPrompt").onclick = () => save(prompt + "\n审片问题：" + m.question, "prompt.txt");
+      highlight();
+      jump(focus);
+      record();
+    </script>
+  </body>
+</html>

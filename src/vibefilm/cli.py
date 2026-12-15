@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from . import __version__
 from .media import read_json
-from .spec import Batch, Flow, Notes, Project, Repair, Selection, SoundTicket
+from .spec import Batch, Flow, Notes, Packet, PacketNotes, Project, Repair, Selection, SoundTicket
 from .workflow import Workflow, parse_config
 
 
@@ -30,7 +30,24 @@ def cli():
     sub.add_parser("serve", help="start the optional MCP server over stdio")
     sub.add_parser("doctor", help="report versions of local dependencies")
     sub.add_parser("schema").add_argument(
-        "kind", choices=["project", "selection", "notes", "batch", "repair", "soundticket", "flow"]
+        "kind",
+        choices=[
+            "project",
+            "selection",
+            "notes",
+            "batch",
+            "repair",
+            "soundticket",
+            "flow",
+            "packet",
+            "packetnotes",
+        ],
+    )
+    packet = sub.add_parser("packet", help="plan a local evidence ZIP and listening page")
+    packet.add_argument("job", type=Path)
+    packet.add_argument("--execute", metavar="PLAN_ID")
+    sub.add_parser("packet-notes", help="check feedback against an exported packet").add_argument(
+        "notes", type=Path
     )
     flow = sub.add_parser("flow", help="plan or resume a typed local workflow")
     flow.add_argument("job", type=Path, nargs="?", help="omit with --desk to start a new recipe")
@@ -40,7 +57,7 @@ def cli():
     flow.add_argument(
         "--allow-patch",
         action="store_true",
-        help="authorize a separate, silent FFV1 revision for a patch step",
+        help="authorize a separate FFV1 revision for a patch step",
     )
     flow.add_argument(
         "--desk", action="store_true", help="write a local recipe editor with embedded preview frames"
@@ -122,6 +139,8 @@ def dispatch(a):
             "repair": Repair,
             "soundticket": SoundTicket,
             "flow": Flow,
+            "packet": Packet,
+            "packetnotes": PacketNotes,
         }[a.kind].model_json_schema()
     if a.action == "init":
         from .media import local
@@ -173,6 +192,10 @@ def dispatch(a):
             allow_patch=a.allow_patch,
             desk=a.desk,
         )
+    if a.action == "packet":
+        return w.packet(read_json(a.job), a.execute)
+    if a.action == "packet-notes":
+        return w.packet_notes(read_json(a.notes))
     if a.action == "batch":
         return w.batch(read_json(a.job), a.execute)
     if a.action == "inspect":

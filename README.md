@@ -2,7 +2,7 @@
 
 **把「大概在六分零六秒」变成一组可核对、可批注、能让 Agent 回到原位的帧。**
 
-A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. Import a flat OTIO picture track, audition audio events and verify a PCM revision. Save typed workflows, resume verified checkpoints and assemble an approved image sequence into a separate silent revision. No AI service, account or API key required by the core.
+A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. Import a flat OTIO picture track, audition audio events and verify a PCM revision. Save typed workflows, resume verified checkpoints and assemble an approved image sequence into a separate revision with optional sample-checked PCM audio. Export just the selected evidence for an editor or multimodal model. No AI service, account or API key required by the core.
 
 ![Two versions of the original Orbit test clip: at frame 24 A is centered and B is one frame late.](docs/orbit.png)
 
@@ -25,6 +25,19 @@ Use `python -m pip install .` for core only. `python -m vibefilm` works in place
 1. 从最后一条 JSON 的 `result.artifacts["review.html"]` 取路径，**以配置所在目录为基准**打开。上例在 `demo/.vibefilm/reviews/<run_id>/`。单个 HTML 就能离线查看，切换中英文、A/B 或并排，左右方向键切换已选帧，`F` 回定位帧，`N` 记批注。
 2. 在 #24 写一句「B 晚了一帧，保持 A 不动」，点 **导出批注**。关闭或刷新前需导出。把下载的 JSON 路径传给 `vibefilm -p demo/vibefilm.json handoff notes.json`。返回的 `items[].selection` 可直接交给下轮 `plan`。保留原项目和对应的 `.vibefilm/reviews`，否则不能回传。
 3. 还可以看 `sheet.jpg` 总览、`frames.csv` 或 `manifest.json`，后两者用于核验时间与源版本。预览图不是无损母版。
+
+## 0.6 · 带声音返修，只交出要审的片段
+
+```sh
+python examples/flow_demo.py demo/delivery --voiced
+vibefilm -p demo/delivery/vibefilm.json packet demo/delivery/packet.json
+```
+
+第一条命令生成有声缆车样片，自动跑完**仅限该样片**的四步流程，并打印离线工作台路径。拖动分界线查看 #19 的返修；再打开第二步 `packet.html`，逐帧或慢放检查黑帧附近的声音。第二条命令仅做预检。若要取回已生成的包和页面路径，核实范围后追加 `--execute PLAN_ID`，使用第二条命令返回的 ID。完整例子见[审片包与保声返修](docs/delivery.md)。
+
+The local packet contains only selected A images, up to two explicit audio windows, an evidence manifest, a prompt and an empty reply template. The offline player is separate. Return its notes with `packet-notes`, not `handoff`. No upload is performed. A final patch can retain **one** configured track over the picture span. The encoder verifies decoded PCM16, not the original AAC bitstream.
+
+![Ridgeline at frame 18 with a black frame immediately after it and the synchronized audio window below.](docs/delivery.png)
 
 ## 0.5 · 把审片和验收串成可以续跑的工作流
 
@@ -100,6 +113,7 @@ vibefilm -p shots/vibefilm.json review --start 12 --end 36 --step 2
 | [Python](examples/agent.py) | 嵌入现有流水线 | `Workflow(path).plan({"frame":24})` |
 | [MCP stdio](examples/mcp.json) | 支持工具调用的客户端 | `python -m vibefilm -p PROJECT serve`，启动方固定项目，不开放监听端口 |
 | [串行工作流](docs/flow.md) | 保存有序任务、暂停、续跑、验收 | `vibefilm -p PROJECT flow --desk`，编辑导出的 JSON |
+| [音画审片包](docs/delivery.md) | 导出限定证据、校验外部意见 | `packet FILE` 预检，`packet FILE --execute PLAN_ID` 导出，`packet-notes NOTES` 回传 |
 | [批任务](examples/review.batch.json) | 检查多个改动点、断点重跑 | `vibefilm -p demo/vibefilm.json batch examples/review.batch.json`，核对清单再追加 `--execute PLAN_ID` |
 
 [配置与协议](docs/configuration.md) · [架构、参考项目和路线图](docs/architecture.md) · [贡献与发布](CONTRIBUTING.md) · [JSON Schemas](schemas/) · [MIT](LICENSE)

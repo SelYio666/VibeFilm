@@ -24,6 +24,8 @@ jobs:
       - run: python examples/make_demo.py demo
       - run: python examples/flow_demo.py demo/flow
       - run: vibefilm -p demo/flow/vibefilm.json flow demo/flow/ridge.flow.json --desk
+      - run: python examples/flow_demo.py demo/delivery --voiced
+      - run: vibefilm -p demo/delivery/vibefilm.json packet demo/delivery/packet.json
       - run: python examples/sound_demo.py demo/sound
       - run: vibefilm -p demo/sound/vibefilm.json sound-verify demo/sound/ticket.json --against repaired
       - run: python examples/repair_demo.py demo/ridge

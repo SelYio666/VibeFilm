@@ -80,17 +80,29 @@ def damaged(n):
     return draw(n)
 
 
-def encode(path, images):
+def encode(path, images, pcm=None):
     with path.open("xb") as out, av.open(out, mode="w", format="matroska") as mux:
         stream = mux.add_stream("ffv1", rate=25)
         stream.width = 640
         stream.height = 360
         stream.pix_fmt = "bgr0"
+        if pcm is not None:
+            sound = mux.add_stream("pcm_s16le", rate=48000)
+            sound.layout = "stereo"
         for n, image in enumerate(images):
             frame = av.VideoFrame.from_image(image)
             frame.time_base = Fraction(1, 25)
             frame.pts = n
             mux.mux(stream.encode(frame))
+            if pcm is not None and n % 5 == 0:
+                offset = n * 1920
+                block = av.AudioFrame.from_ndarray(
+                    pcm[offset : offset + 9600].reshape(1, -1), format="s16", layout="stereo"
+                )
+                block.sample_rate, block.pts, block.time_base = 48000, offset, Fraction(1, 48000)
+                mux.mux(sound.encode(block))
+        if pcm is not None:
+            mux.mux(sound.encode())
         mux.mux(stream.encode())
 
 

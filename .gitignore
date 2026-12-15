@@ -30,6 +30,13 @@ notes*.json
 !docs/ridgeline.png
 !docs/pulse.png
 !docs/flow.png
+!docs/delivery.png
+*.packet.json
+packet.json
+packet-notes*.json
+packet.html
+!src/vibefilm/packet.html
+evidence.zip
 *.flow.json
 desk-*.html
 result.json

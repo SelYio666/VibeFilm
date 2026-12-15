@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Frame",
+          "type": "integer"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Region"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "track": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 2048,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "Normalized edges in displayed A, excluding letterboxing.",
+      "properties": {
+        "x0": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "X0",
+          "type": "number"
+        },
+        "y0": {
+          "exclusiveMaximum": 1,
+          "minimum": 0,
+          "title": "Y0",
+          "type": "number"
+        },
+        "x1": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "X1",
+          "type": "number"
+        },
+        "y1": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "Region",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "packet_id": {
+      "pattern": "^[0-9a-f]{24}$",
+      "title": "Packet Id",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "$ref": "#/$defs/Note"
+      },
+      "maxItems": 300,
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "packet_id",
+    "notes"
+  ],
+  "title": "PacketNotes",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -215,9 +215,11 @@ class Workflow:
             rows.append(dict(index=index, frame=n, time=clock(t.at(n)), **extra))
         return dict(kind=kind, total=len(items), offset=offset, items=rows)
 
-    def _request(self, selection):
+    def _request(self, selection, *, pictures_only=False):
         q = selection if isinstance(selection, Selection) else Selection.model_validate(selection)
         overrides = {k: getattr(q, k) for k in ("step", "radius") if getattr(q, k) is not None}
+        if pictures_only:
+            overrides.update(compare="off", offset_ms=0, listen=False, sheet=False, viewer=False)
         s = self.config.settings(q.profile, overrides)
         v = self.video
         v.unchanged()
@@ -337,6 +339,17 @@ class Workflow:
             allow_patch=allow_patch,
             desk=desk,
         )
+
+    def packet(self, request, expected_plan=None):
+        """Plan an explicit local evidence packet, or write it with the reviewed plan ID."""
+        from .packet import run
+
+        return run(Workflow(self.project), request, expected_plan)
+
+    def packet_notes(self, notes):
+        from .packet import handoff
+
+        return handoff(Workflow(self.project), notes)
 
     def batch(self, job, expected_plan=None):
         """Plan every task before export. A matching plan ID guards against drift, not access."""

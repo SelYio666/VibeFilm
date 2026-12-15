@@ -86,6 +86,9 @@
 | `film_shots` | `{"offset":0,"limit":30}` | 镜头映射、来源和未映射帧数 |
 | `film_sound_audit` | `{"track":"original","against":"repaired","start":0,"end":96,"report":true}` | 候选、覆盖、估计时差和可选离线页路径，不回传音频 |
 | `film_sound_verify` | `{"ticket":声音返修单的整个JSON对象,"against":"repaired"}` | 窗口内目标变化、剩余候选与越界样本；查看 `passed` |
+| `film_packet_plan` | `{"request":审片包对象}` | 预检 A 帧清单、音频范围、别名映射及预算 |
+| `film_packet_export` | `{"request":原对象,"plan_id":"…"}` | 生成本地 ZIP 和试听页，返回摘要与相对路径，不传媒体 |
+| `film_packet_notes` | `{"notes":审片包批注对象}` | 校验包、帧及轨道别名，返回原时间轴上的复查位置 |
 | `film_flow_plan` | `{"job":流程对象}` | 预检、计划 ID、资源估计与最近检查点 |
 | `film_flow_run` | `{"job":流程对象,"plan_id":"…","steps":1,"retry":false}` | 按顺序执行新步骤，默认一步；遇到 patch 停下等待本机授权 |
 | `film_locate` | `{"frame":73}` | 章节、最近标记、镜头和精确源坐标，缺失处为 null |
@@ -96,4 +99,4 @@
 | `film_preview` | `{"frame":24}` | 若项目允许，返回一张不超过 960×960 的主片 JPEG |
 | `film_handoff` | `{"notes":批注文件的整个JSON对象}` | 通过核验的文字与复查坐标 |
 
-Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path)` 读取一份配置快照；项目变化后重新创建对象。方法为 `summary()`、`shot_map(offset=0,limit=30)`、`sound_audit(track,start=0,end=None,against=None,report=False)`、`sound_verify(ticket,against)`、`audit(offset=0,limit=12,kind="all",report=False,compare=False)`、`locate(frame)`、`repair_plan(ticket)`、`verify(ticket)`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)` 、`batch(job,expected_plan=None)` 和 `flow(job,expected_plan=None,*,steps=None,retry=False,allow_patch=False,desk=False)`。`flow` 每次都重读项目。MCP 不接受额外文件路径或任意命令，不授权替换帧。示例见 [agent.py](../examples/agent.py)。
+Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path)` 读取一份配置快照；项目变化后重新创建对象。方法为 `summary()`、`shot_map(offset=0,limit=30)`、`sound_audit(track,start=0,end=None,against=None,report=False)`、`sound_verify(ticket,against)`、`audit(offset=0,limit=12,kind="all",report=False,compare=False)`、`locate(frame)`、`repair_plan(ticket)`、`verify(ticket)`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)` 、`batch(job,expected_plan=None)`、`packet(request,expected_plan=None)`、`packet_notes(notes)` 和 `flow(job,expected_plan=None,*,steps=None,retry=False,allow_patch=False,desk=False)`。`flow`、`packet`、`packet_notes` 每次都重读项目。MCP 不接受额外文件路径或任意命令，不授权替换帧。示例见 [agent.py](../examples/agent.py)。

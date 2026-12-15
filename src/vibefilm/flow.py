@@ -12,6 +12,7 @@ import PIL
 
 from . import __version__, audit, patch, repair, sound
 from .media import digest, fingerprint, folder, read_json, write_json
+from .packet import run as run_packet
 from .spec import Flow, Span
 
 
@@ -27,6 +28,23 @@ def cost(w, s):
             run_id=p["run_id"],
             pixels=p["pixels"],
             audio_bytes=p["audio_bytes"],
+        )
+    elif s.op == "packet":
+        p = run_packet(w, s.request, None)
+        info.update(
+            images=p["count"],
+            pixels=p["pixels"],
+            audio_bytes=p["audio_bytes"],
+            focus=p["focus"],
+            first=p["first"],
+            last=p["last"],
+            packet_id=p["plan_id"],
+            frames=p["frames"],
+            question=p["question"],
+            max_bytes=p["max_bytes"],
+            audio_window=p["audio_window"],
+            clipped=p["clipped"],
+            tracks=p["tracks"],
         )
     elif s.op == "audit":
         a = w.audit(s.offset, s.limit, s.kind)
@@ -53,10 +71,12 @@ def cost(w, s):
             check_frames=w.video.n,
         )
     elif s.op == "patch":
-        contract, frames = patch.inputs(w, s.ticket)
+        contract, frames, clip = patch.inputs(w, s.ticket, s.audio_track)
+        if clip is not None:
+            info.update(audio=patch.audio_info(clip), audio_bytes=clip.pcm.nbytes)
         info.update(
             contract=contract["plan_id"],
-            patch_digest=digest(frames),
+            patch_digest=patch.signature(frames, clip),
             replacements=len(frames),
             protected_frames=contract["protected_frames"],
             check_frames=w.video.n,
@@ -95,6 +115,8 @@ def preflight(w, spec):
 
 
 def execute(w, s, info, directory):
+    if s.op == "packet":
+        return run_packet(w, s.request, info["packet_id"])
     if s.op == "audit":
         return w.audit(s.offset, s.limit, s.kind, s.report, s.compare)
     if s.op == "review":
@@ -106,7 +128,7 @@ def execute(w, s, info, directory):
     if s.op == "sound_verify":
         return w.sound_verify(s.ticket, s.against)
     if s.op == "patch":
-        return patch.render(w, s.ticket, info["patch_digest"], directory)
+        return patch.render(w, s.ticket, info["patch_digest"], directory, s.audio_track)
     raise ValueError("Unknown operation")
 
 
@@ -223,6 +245,8 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
                     "checked_frames",
                     "protected_frames",
                     "checked_samples",
+                    "audio",
+                    "zip_bytes",
                     "protected_samples",
                     "unexpected_count",
                     "remaining_count",
