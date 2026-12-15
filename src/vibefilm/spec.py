@@ -202,6 +202,7 @@ class Project(Spec):
     title: str = Field(default="VibeFilm", min_length=1, max_length=100)
     video: str = Field(min_length=1, max_length=1024)
     allow_preview: bool = False
+    frame_patches: str | None = Field(default=None, min_length=1, max_length=256)
     subtitles: str | None = Field(default=None, min_length=1, max_length=1024)
     reference: str | None = Field(default=None, min_length=1, max_length=1024)
     tracks: list[Track] = Field(default_factory=list, max_length=6)
@@ -314,3 +315,70 @@ class Notes(Spec):
     source: str = Field(pattern="^[0-9a-f]{64}$")
     run_id: str = Field(pattern="^[0-9a-f]{24}$")
     notes: list[Note] = Field(max_length=300)
+
+
+class ReviewStep(Spec):
+    id: Id
+    op: Literal["review"]
+    selection: Selection
+
+
+class AuditStep(Spec):
+    id: Id
+    op: Literal["audit"]
+    kind: Literal["all", "black", "hold", "flash"] = "all"
+    limit: int = Field(default=8, ge=1, le=30)
+    offset: Index = 0
+    report: bool = False
+    compare: bool = False
+
+    @model_validator(mode="after")
+    def needs_report(self):
+        if self.compare and not self.report:
+            raise ValueError("Comparison needs an audit report")
+        return self
+
+
+class SoundStep(Spec):
+    id: Id
+    op: Literal["sound"]
+    track: Id
+    against: Id | None = None
+    start: Index = 0
+    end: Index | None = None
+    report: bool = False
+
+
+class CheckStep(Spec):
+    id: Id
+    op: Literal["verify", "patch"]
+    ticket: Repair
+
+
+class AudioCheckStep(Spec):
+    id: Id
+    op: Literal["sound_verify"]
+    ticket: SoundTicket
+    against: Id
+
+
+FlowStep = Annotated[
+    ReviewStep | AuditStep | SoundStep | CheckStep | AudioCheckStep, Field(discriminator="op")
+]
+
+
+class Flow(Spec):
+    version: Literal[1]
+    name: str = Field(default="VibeFilm", min_length=1, max_length=80)
+    steps: list[FlowStep] = Field(min_length=1, max_length=12)
+    max_images: int = Field(default=96, ge=1, le=300)
+    max_pixels: int = Field(default=96_000_000, ge=100_000, le=250_000_000)
+    max_audio_bytes: int = Field(default=32_000_000, ge=0, le=96_000_000)
+
+    @model_validator(mode="after")
+    def unique(self):
+        if len({s.id for s in self.steps}) != len(self.steps):
+            raise ValueError("Step ids must be unique")
+        if any(s.op == "patch" for s in self.steps[:-1]):
+            raise ValueError("Only the last step may be a patch")
+        return self

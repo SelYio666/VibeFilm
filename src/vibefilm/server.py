@@ -8,7 +8,7 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 
-from .spec import Notes, Repair, Selection, SoundTicket
+from .spec import Flow, Notes, Repair, Selection, SoundTicket
 from .workflow import Workflow, parse_config
 
 
@@ -72,6 +72,18 @@ def make_server(project: Path):
         """Check a separate revision track ID against an audio ticket. Read passed; PCM comparison covers only the ticket window."""
         with lock:
             return Workflow(config).sound_verify(ticket.model_dump(), against)
+
+    @tool()
+    def film_flow_plan(job: Flow) -> dict[str, Any]:
+        """Preflight a local step list and inspect saved status. No execution, no embedded media."""
+        with lock:
+            return Workflow(config).flow(job)
+
+    @tool()
+    def film_flow_run(job: Flow, plan_id: str, steps: int = 1, retry: bool = False) -> dict[str, Any]:
+        """After approval run up to steps new review tasks. Patch execution is local CLI only. Check status and passed, not transport success."""
+        with lock:
+            return Workflow(config).flow(job, plan_id, steps=steps, retry=retry)
 
     @tool()
     def film_audit(

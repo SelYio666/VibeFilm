@@ -324,6 +324,20 @@ class Workflow:
             point=record["frames"][ns.index(record["focus"])],
         )
 
+    def flow(self, job, expected_plan=None, *, steps=None, retry=False, allow_patch=False, desk=False):
+        """Plan or resume the current on-disk project. A plan ID is not permission to edit."""
+        from .flow import run
+
+        return run(
+            Workflow(self.project),
+            job,
+            expected_plan,
+            steps=steps,
+            retry=retry,
+            allow_patch=allow_patch,
+            desk=desk,
+        )
+
     def batch(self, job, expected_plan=None):
         """Plan every task before export. A matching plan ID guards against drift, not access."""
         spec = Batch.model_validate(job)

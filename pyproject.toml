@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibecoding-film-workflow"
-version = "0.4.0"
+version = "0.5.0"
 description = "Local frame-level film review workflow for agents and human editors"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,7 +20,7 @@ dev = ["pytest>=8", "ruff>=0.12", "build>=1", "jsonschema>=4.20"]
 vibefilm = "vibefilm.cli:main"
 
 [tool.setuptools.package-data]
-vibefilm = ["viewer.html", "desk.js", "audit.html", "sound.html"]
+vibefilm = ["viewer.html", "desk.js", "audit.html", "sound.html", "flow.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

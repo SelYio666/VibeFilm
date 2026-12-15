@@ -29,6 +29,10 @@ notes*.json
 !docs/orbit.png
 !docs/ridgeline.png
 !docs/pulse.png
+!docs/flow.png
+*.flow.json
+desk-*.html
+result.json
 *.otio
 sound-*.json
 sound.json

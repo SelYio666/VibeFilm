@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from . import __version__
 from .media import read_json
-from .spec import Batch, Notes, Project, Repair, Selection, SoundTicket
+from .spec import Batch, Flow, Notes, Project, Repair, Selection, SoundTicket
 from .workflow import Workflow, parse_config
 
 
@@ -30,7 +30,20 @@ def cli():
     sub.add_parser("serve", help="start the optional MCP server over stdio")
     sub.add_parser("doctor", help="report versions of local dependencies")
     sub.add_parser("schema").add_argument(
-        "kind", choices=["project", "selection", "notes", "batch", "repair", "soundticket"]
+        "kind", choices=["project", "selection", "notes", "batch", "repair", "soundticket", "flow"]
+    )
+    flow = sub.add_parser("flow", help="plan or resume a typed local workflow")
+    flow.add_argument("job", type=Path, nargs="?", help="omit with --desk to start a new recipe")
+    flow.add_argument("--execute", metavar="PLAN_ID", help="run pending steps for this exact plan")
+    flow.add_argument("--steps", type=int, help="pause after this many new steps")
+    flow.add_argument("--retry", action="store_true", help="re-attempt an interrupted or failed step")
+    flow.add_argument(
+        "--allow-patch",
+        action="store_true",
+        help="authorize a separate, silent FFV1 revision for a patch step",
+    )
+    flow.add_argument(
+        "--desk", action="store_true", help="write a local recipe editor with embedded preview frames"
     )
     batch = sub.add_parser("batch", help="plan a named batch; pass --execute PLAN_ID to export")
     batch.add_argument("job", type=Path)
@@ -108,6 +121,7 @@ def dispatch(a):
             "batch": Batch,
             "repair": Repair,
             "soundticket": SoundTicket,
+            "flow": Flow,
         }[a.kind].model_json_schema()
     if a.action == "init":
         from .media import local
@@ -144,6 +158,21 @@ def dispatch(a):
         selection = Selection.model_validate(opts)
         return getattr(Workflow(a.project), a.action)(selection)
     w = Workflow(a.project)
+    if a.action == "flow":
+        if a.job is None:
+            if not a.desk or a.execute is not None:
+                raise ValueError("Start with flow --desk, or supply a flow JSON file")
+            job = dict(version=1, name=w.config.title[:80], steps=[dict(id="scan", op="audit")])
+        else:
+            job = read_json(a.job)
+        return w.flow(
+            job,
+            a.execute,
+            steps=a.steps,
+            retry=a.retry,
+            allow_patch=a.allow_patch,
+            desk=a.desk,
+        )
     if a.action == "batch":
         return w.batch(read_json(a.job), a.execute)
     if a.action == "inspect":

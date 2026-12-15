@@ -27,7 +27,7 @@ def test_stdio(tmp_path):
         async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
             await client.initialize()
             tools = await client.list_tools()
-            assert len(tools.tools) == 14
+            assert len(tools.tools) == 16
 
             async def call(name, **data):
                 result = await client.call_tool("film_" + name, data)
@@ -36,6 +36,21 @@ def test_stdio(tmp_path):
 
             meta = await call("inspect")
             assert meta["frames"] == 96
+            job = dict(
+                version=1,
+                steps=[
+                    dict(id="scan", op="audit"),
+                    dict(id="check", op="review", selection=dict(frame=20)),
+                ],
+            )
+            planned = await call("flow_plan", job=job)
+            assert planned["status"] == "planned"
+            first = await call("flow_run", job=job, plan_id=planned["plan_id"])
+            assert first["status"] == "paused" and first["completed"] == 1
+            finished = await call("flow_run", job=job, plan_id=planned["plan_id"])
+            assert finished["status"] == "completed" and finished["completed"] == 2
+            assert (await call("flow_plan", job=job))["status"] == "completed"
+            assert (await client.call_tool("film_flow_run", dict(job=job, plan_id="wrong"))).isError
             assert (await call("shots"))["unmapped_frames"] == 96
             sound = await call("sound_audit", track="hit", against="late", report=True)
             assert sound["delay"]["b_later_ms"] == 125 and "clips" not in sound

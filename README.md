@@ -2,7 +2,7 @@
 
 **把「大概在六分零六秒」变成一组可核对、可批注、能让 Agent 回到原位的帧。**
 
-A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. Import a flat OTIO picture track, audition audio events and verify a PCM revision. No AI service, account or API key required by the core.
+A local-first, frame-addressable review workflow for editors and agents. Resolve a time, caption, chapter, cut or frame range; compare versions, audition synchronized tracks and send back frame notes with regions. Flag near-black frames, holds and flash candidates, trace them to mapped shots, then verify a scoped revision. Import a flat OTIO picture track, audition audio events and verify a PCM revision. Save typed workflows, resume verified checkpoints and assemble an approved image sequence into a separate silent revision. No AI service, account or API key required by the core.
 
 ![Two versions of the original Orbit test clip: at frame 24 A is centered and B is one frame late.](docs/orbit.png)
 
@@ -25,6 +25,21 @@ Use `python -m pip install .` for core only. `python -m vibefilm` works in place
 1. 从最后一条 JSON 的 `result.artifacts["review.html"]` 取路径，**以配置所在目录为基准**打开。上例在 `demo/.vibefilm/reviews/<run_id>/`。单个 HTML 就能离线查看，切换中英文、A/B 或并排，左右方向键切换已选帧，`F` 回定位帧，`N` 记批注。
 2. 在 #24 写一句「B 晚了一帧，保持 A 不动」，点 **导出批注**。关闭或刷新前需导出。把下载的 JSON 路径传给 `vibefilm -p demo/vibefilm.json handoff notes.json`。返回的 `items[].selection` 可直接交给下轮 `plan`。保留原项目和对应的 `.vibefilm/reviews`，否则不能回传。
 3. 还可以看 `sheet.jpg` 总览、`frames.csv` 或 `manifest.json`，后两者用于核验时间与源版本。预览图不是无损母版。
+
+## 0.5 · 把审片和验收串成可以续跑的工作流
+
+![An actual Ridgeline run: compare a repaired frame, inspect four steps or export a new recipe.](docs/flow.png)
+
+```sh
+python examples/flow_demo.py demo/flow
+vibefilm -p demo/flow/vibefilm.json flow demo/flow/ridge.flow.json --desk
+```
+
+第一条命令只在新的样片目录运行：暂停后重开工程，等待示例授权，最后将 14 张局部重画的 PNG 合成到一条新的无声 FFV1 视频。逐帧验证 120 帧时间与画面，106 帧保护区不应有任何变化。打开输出的工作台，拖动分界线看 A/B，或编辑步骤、导入返修单、导出 `edit.flow.json`。工作台是离线快照，执行要回到引擎。
+
+从自己的工程开始：`vibefilm -p shots/vibefilm.json flow --desk`。打开 `result.desk` 对应的页面，设计流程后先预检，核对 `plan_id` 再逐步运行。[工作流、状态恢复和本地授权](docs/flow.md) · [Flow Schema](schemas/flow.schema.json)
+
+**For agents:** use `film_flow_plan` to inspect the job and checkpoint. After approval call `film_flow_run` with the same job and plan ID. Only the local CLI or a trusted Python caller can authorize a patch; no arbitrary scripts, no source overwrite. `completed` alone is not a verification result.
 
 ## 0.4 · 听一段，找到源镜头，核对修改范围
 
@@ -55,7 +70,7 @@ vibefilm -p demo/ridge/vibefilm.json repair-plan demo/ridge/repair.json
 vibefilm -p demo/ridge/vibefilm.json verify demo/ridge/repair.json
 ```
 
-The demo redraws 14 of 120 frames in a separate lossless revision. Check `result.passed`, not just `ok`. Use `audit --report` without `--compare` for a single film. Only the demo renders; the engine never edits a master.
+The demo redraws 14 of 120 frames in a separate lossless revision. Check `result.passed`, not just `ok`. Use `audit --report` without `--compare` for a single film. This example renders its own revision; the engine never edits a master.
 
 样片故意在 #19 插入黑画面、#33–44 重复画面、#73 闪白；#60 是正常硬切，#100 起的有意停顿已在配置声明。先查三处，再看 `unexpected_count` 是否为零。网页导出的返修单可代替 `repair.json`；若只勾选一处，示例 B 的其他两处改动会被报告为超出范围。详见[阈值、镜头表、返修单和验收边界](docs/audit.md)。
 
@@ -84,6 +99,7 @@ vibefilm -p shots/vibefilm.json review --start 12 --end 36 --step 2
 | CLI / JSON | 任意语言、隔离进程 | `vibefilm -p PROJECT plan --selection -`，stdin 给 `{"frame":24}` |
 | [Python](examples/agent.py) | 嵌入现有流水线 | `Workflow(path).plan({"frame":24})` |
 | [MCP stdio](examples/mcp.json) | 支持工具调用的客户端 | `python -m vibefilm -p PROJECT serve`，启动方固定项目，不开放监听端口 |
+| [串行工作流](docs/flow.md) | 保存有序任务、暂停、续跑、验收 | `vibefilm -p PROJECT flow --desk`，编辑导出的 JSON |
 | [批任务](examples/review.batch.json) | 检查多个改动点、断点重跑 | `vibefilm -p demo/vibefilm.json batch examples/review.batch.json`，核对清单再追加 `--execute PLAN_ID` |
 
 [配置与协议](docs/configuration.md) · [架构、参考项目和路线图](docs/architecture.md) · [贡献与发布](CONTRIBUTING.md) · [JSON Schemas](schemas/) · [MIT](LICENSE)

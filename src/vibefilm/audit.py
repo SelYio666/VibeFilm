@@ -228,15 +228,21 @@ def audit(w, offset=0, limit=12, kind="all", report=False, compare=False):
     return result
 
 
-def export(w, result):
+def preview_cost(w, result):
     t = w.video
-    template = files("vibefilm").joinpath("audit.html").read_text("utf8")
     numbers = sorted({n for hit in result["items"] for n in hit["context"] if n is not None})
     width = min(512, w.config.defaults.width)
     limits = w.config.limits
     count = len(numbers) * (2 if "reference" in result else 1)
     if count > limits.max_frames or count * math.prod(t.dimensions(width)) > limits.max_pixels:
         raise ValueError("Audit preview budget exceeded; reduce --limit or width")
+    return numbers, width, count, count * math.prod(t.dimensions(width))
+
+
+def export(w, result):
+    t = w.video
+    template = files("vibefilm").joinpath("audit.html").read_text("utf8")
+    numbers, width, _, _ = preview_cost(w, result)
     images = {}
     for prefix, timeline in [("", t), ("B", w.reference if "reference" in result else None)]:
         if not numbers or timeline is None:

@@ -266,8 +266,7 @@ def export(w, info, tracks):
     return {name: (out / name).relative_to(w.root).as_posix() for name in ("sound.json", "sound.html")}
 
 
-def verify(w, ticket, against):
-    job = SoundTicket.model_validate(ticket)
+def verification_pair(w, job, against):
     if not against:
         raise ValueError("Specify a revision track")
     a, b = load_pair(w, job.track, against, job.window)
@@ -275,6 +274,12 @@ def verify(w, ticket, against):
         raise ValueError("Stale audio ticket: check video, timeline, track, window or settings")
     if not (a.complete and b.complete):
         raise ValueError("Cannot verify missing audio coverage; choose a shared window")
+    return a, b
+
+
+def verify(w, ticket, against):
+    job = SoundTicket.model_validate(ticket)
+    a, b = verification_pair(w, job, against)
     diff = np.any(a.pcm != b.pcm, axis=1)
     targets = []
     allowed = np.zeros(len(diff), dtype=bool)

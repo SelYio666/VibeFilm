@@ -3,13 +3,13 @@
 import json
 from pathlib import Path
 
-from vibefilm.spec import Batch, Notes, Project, Repair, Selection, SoundTicket
+from vibefilm.spec import Batch, Flow, Notes, Project, Repair, Selection, SoundTicket
 
 
 def generate():
     folder = Path(__file__).resolve().parents[1] / "schemas"
     folder.mkdir(exist_ok=True)
-    for model in [Project, Repair, Selection, Notes, Batch, SoundTicket]:
+    for model in [Project, Repair, Selection, Notes, Batch, SoundTicket, Flow]:
         doc = model.model_json_schema()
         doc["$schema"] = "https://json-schema.org/draft/2020-12/schema"
         (folder / (model.__name__.lower() + ".schema.json")).write_text(

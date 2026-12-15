@@ -568,6 +568,20 @@
       "title": "Allow Preview",
       "type": "boolean"
     },
+    "frame_patches": {
+      "anyOf": [
+        {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Frame Patches"
+    },
     "subtitles": {
       "anyOf": [
         {

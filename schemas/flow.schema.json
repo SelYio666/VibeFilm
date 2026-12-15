@@ -1,0 +1,540 @@
+{
+  "$defs": {
+    "AudioCheckStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "sound_verify",
+          "title": "Op",
+          "type": "string"
+        },
+        "ticket": {
+          "$ref": "#/$defs/SoundTicket"
+        },
+        "against": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Against",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "ticket",
+        "against"
+      ],
+      "title": "AudioCheckStep",
+      "type": "object"
+    },
+    "AuditStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "audit",
+          "title": "Op",
+          "type": "string"
+        },
+        "kind": {
+          "default": "all",
+          "enum": [
+            "all",
+            "black",
+            "hold",
+            "flash"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limit": {
+          "default": 8,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "report": {
+          "default": false,
+          "title": "Report",
+          "type": "boolean"
+        },
+        "compare": {
+          "default": false,
+          "title": "Compare",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op"
+      ],
+      "title": "AuditStep",
+      "type": "object"
+    },
+    "CheckStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "verify",
+            "patch"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "ticket": {
+          "$ref": "#/$defs/Repair"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "ticket"
+      ],
+      "title": "CheckStep",
+      "type": "object"
+    },
+    "Repair": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "source": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "audit_id": {
+          "pattern": "^[0-9a-f]{24}$",
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "audit_id",
+        "targets"
+      ],
+      "title": "Repair",
+      "type": "object"
+    },
+    "ReviewStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "review",
+          "title": "Op",
+          "type": "string"
+        },
+        "selection": {
+          "$ref": "#/$defs/Selection"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "selection"
+      ],
+      "title": "ReviewStep",
+      "type": "object"
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "pattern": "^(?:\\d{1,5}:)?(?:\\d{1,5}:)?\\d{1,7}(?:\\.\\d{1,9})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time"
+        },
+        "cue": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cue"
+        },
+        "cut": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cut"
+        },
+        "chapter": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chapter"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "maximum": 150,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Radius"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step"
+        }
+      },
+      "title": "Selection",
+      "type": "object"
+    },
+    "SoundStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "sound",
+          "title": "Op",
+          "type": "string"
+        },
+        "track": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Track",
+          "type": "string"
+        },
+        "against": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Against"
+        },
+        "start": {
+          "default": 0,
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "report": {
+          "default": false,
+          "title": "Report",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "track"
+      ],
+      "title": "SoundStep",
+      "type": "object"
+    },
+    "SoundTicket": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "source": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "track": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Track",
+          "type": "string"
+        },
+        "sound_id": {
+          "pattern": "^[0-9a-f]{24}$",
+          "title": "Sound Id",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Span"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "track",
+        "sound_id",
+        "window",
+        "targets"
+      ],
+      "title": "SoundTicket",
+      "type": "object"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "default": "VibeFilm",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "audit": "#/$defs/AuditStep",
+            "patch": "#/$defs/CheckStep",
+            "review": "#/$defs/ReviewStep",
+            "sound": "#/$defs/SoundStep",
+            "sound_verify": "#/$defs/AudioCheckStep",
+            "verify": "#/$defs/CheckStep"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ReviewStep"
+          },
+          {
+            "$ref": "#/$defs/AuditStep"
+          },
+          {
+            "$ref": "#/$defs/SoundStep"
+          },
+          {
+            "$ref": "#/$defs/CheckStep"
+          },
+          {
+            "$ref": "#/$defs/AudioCheckStep"
+          }
+        ]
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    },
+    "max_images": {
+      "default": 96,
+      "maximum": 300,
+      "minimum": 1,
+      "title": "Max Images",
+      "type": "integer"
+    },
+    "max_pixels": {
+      "default": 96000000,
+      "maximum": 250000000,
+      "minimum": 100000,
+      "title": "Max Pixels",
+      "type": "integer"
+    },
+    "max_audio_bytes": {
+      "default": 32000000,
+      "maximum": 96000000,
+      "minimum": 0,
+      "title": "Max Audio Bytes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "steps"
+  ],
+  "title": "Flow",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
