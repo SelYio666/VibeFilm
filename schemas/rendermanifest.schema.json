@@ -1,0 +1,539 @@
+{
+  "$defs": {
+    "DependencyHash": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "DependencyHash",
+      "type": "object"
+    },
+    "RenderBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_frames": {
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Max Frames",
+          "type": "integer"
+        },
+        "max_pixels": {
+          "maximum": 250000000,
+          "minimum": 100000,
+          "title": "Max Pixels",
+          "type": "integer"
+        },
+        "requested_frames": {
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Requested Frames",
+          "type": "integer"
+        },
+        "requested_pixels": {
+          "minimum": 1,
+          "title": "Requested Pixels",
+          "type": "integer"
+        },
+        "cache_hit_frames": {
+          "minimum": 0,
+          "title": "Cache Hit Frames",
+          "type": "integer"
+        },
+        "render_frames": {
+          "minimum": 0,
+          "title": "Render Frames",
+          "type": "integer"
+        },
+        "render_pixels": {
+          "minimum": 0,
+          "title": "Render Pixels",
+          "type": "integer"
+        },
+        "corrupt_cache_frames": {
+          "minimum": 0,
+          "title": "Corrupt Cache Frames",
+          "type": "integer"
+        },
+        "bypass_cache_frames": {
+          "minimum": 0,
+          "title": "Bypass Cache Frames",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_frames",
+        "max_pixels",
+        "requested_frames",
+        "requested_pixels",
+        "cache_hit_frames",
+        "render_frames",
+        "render_pixels",
+        "corrupt_cache_frames",
+        "bypass_cache_frames"
+      ],
+      "title": "RenderBudget",
+      "type": "object"
+    },
+    "RenderManifestTask": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Frame",
+          "type": "integer"
+        },
+        "time": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Time",
+          "type": "string"
+        },
+        "time_q": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Time Q",
+          "type": "string"
+        },
+        "end_q": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "End Q",
+          "type": "string"
+        },
+        "pts": {
+          "title": "Pts",
+          "type": "integer"
+        },
+        "time_base": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Time Base",
+          "type": "string"
+        },
+        "shot_id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Shot Id",
+          "type": "string"
+        },
+        "local_frame": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Local Frame",
+          "type": "integer"
+        },
+        "source_label": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Source Label",
+          "type": "string"
+        },
+        "source_q": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Source Q",
+          "type": "string"
+        },
+        "source_frame": {
+          "anyOf": [
+            {
+              "maximum": 99999999,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Frame"
+        },
+        "step_q": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Step Q",
+          "type": "string"
+        },
+        "width": {
+          "maximum": 16384,
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 16384,
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        },
+        "adapter": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Adapter",
+          "type": "string"
+        },
+        "adapter_version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Adapter Version",
+          "type": "string"
+        },
+        "adapter_kind": {
+          "enum": [
+            "pillow",
+            "external"
+          ],
+          "title": "Adapter Kind",
+          "type": "string"
+        },
+        "adapter_status": {
+          "enum": [
+            "implemented",
+            "interface_reserved"
+          ],
+          "title": "Adapter Status",
+          "type": "string"
+        },
+        "scene": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene"
+        },
+        "params": {
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "patternProperties": {
+                    "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "output_context": {
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Output Context",
+          "type": "object"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/DependencyHash"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "dependencies_complete": {
+          "title": "Dependencies Complete",
+          "type": "boolean"
+        },
+        "cacheable": {
+          "title": "Cacheable",
+          "type": "boolean"
+        },
+        "cache_key": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cache Key"
+        },
+        "cache_status": {
+          "enum": [
+            "hit",
+            "miss",
+            "corrupt",
+            "bypass_uncacheable"
+          ],
+          "title": "Cache Status",
+          "type": "string"
+        },
+        "expected_file": {
+          "pattern": "^[0-9]{8}\\.png$",
+          "title": "Expected File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame",
+        "time",
+        "time_q",
+        "end_q",
+        "pts",
+        "time_base",
+        "shot_id",
+        "local_frame",
+        "source_label",
+        "source_q",
+        "step_q",
+        "width",
+        "height",
+        "adapter",
+        "adapter_version",
+        "adapter_kind",
+        "adapter_status",
+        "dependencies_complete",
+        "cacheable",
+        "cache_status",
+        "expected_file"
+      ],
+      "title": "RenderManifestTask",
+      "type": "object"
+    },
+    "RenderOutputRules": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "PNG",
+          "default": "PNG",
+          "title": "Format",
+          "type": "string"
+        },
+        "mode": {
+          "const": "RGB",
+          "default": "RGB",
+          "title": "Mode",
+          "type": "string"
+        },
+        "width": {
+          "maximum": 16384,
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 16384,
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        },
+        "max_file_bytes": {
+          "default": 32000000,
+          "maximum": 32000000,
+          "minimum": 1024,
+          "title": "Max File Bytes",
+          "type": "integer"
+        },
+        "expected_frame_count": {
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Expected Frame Count",
+          "type": "integer"
+        },
+        "exact_frames": {
+          "items": {
+            "maximum": 99999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 300,
+          "minItems": 1,
+          "title": "Exact Frames",
+          "type": "array"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "expected_frame_count",
+        "exact_frames"
+      ],
+      "title": "RenderOutputRules",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Standalone render task manifest for local audit or external renderer handoff.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "engine": {
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Engine",
+      "type": "string"
+    },
+    "execution": {
+      "enum": [
+        "local_or_external",
+        "external_handoff_only"
+      ],
+      "title": "Execution",
+      "type": "string"
+    },
+    "plan_id": {
+      "pattern": "^[0-9a-f]{24}$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "repair_plan_id": {
+      "pattern": "^[0-9a-f]{24}$",
+      "title": "Repair Plan Id",
+      "type": "string"
+    },
+    "source": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source",
+      "type": "string"
+    },
+    "protected_frames": {
+      "minimum": 0,
+      "title": "Protected Frames",
+      "type": "integer"
+    },
+    "protected_neighbors": {
+      "items": {
+        "maximum": 99999999,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Protected Neighbors",
+      "type": "array"
+    },
+    "budget": {
+      "$ref": "#/$defs/RenderBudget"
+    },
+    "output_validation": {
+      "$ref": "#/$defs/RenderOutputRules"
+    },
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/RenderManifestTask"
+      },
+      "maxItems": 300,
+      "minItems": 1,
+      "title": "Tasks",
+      "type": "array"
+    },
+    "checksum": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Checksum",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "engine",
+    "execution",
+    "plan_id",
+    "repair_plan_id",
+    "source",
+    "protected_frames",
+    "protected_neighbors",
+    "budget",
+    "output_validation",
+    "tasks",
+    "checksum"
+  ],
+  "title": "RenderManifest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

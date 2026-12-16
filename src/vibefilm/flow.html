@@ -29,6 +29,11 @@
       * {
         box-sizing: border-box;
       }
+      html,
+      body {
+        max-width: 100%;
+        overflow-x: clip;
+      }
       body,
       h1,
       h2,
@@ -269,6 +274,9 @@
         color: var(--green);
         border-color: #587140;
         background: #212b21;
+      }
+      .step > span {
+        min-width: 0;
       }
       .step strong,
       .step small {
@@ -535,6 +543,147 @@
       #notice:empty {
         display: none;
       }
+      .banner {
+        background: #151c22;
+        border: 1px solid #304250;
+        border-radius: 10px;
+        padding: 11px 15px;
+        margin-bottom: 18px;
+        font-size: 13px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+      }
+      .banner strong {
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .banner code {
+        color: #dcefff;
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      .subcard {
+        margin-top: 18px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        border: 1px solid #3a4550;
+        color: var(--dim);
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      .pill.ok {
+        color: var(--green);
+        border-color: #557041;
+        background: #202b1f;
+      }
+      .pill.warn {
+        color: var(--amber);
+        border-color: #7d5b3b;
+        background: #2b2117;
+      }
+      .pill.info {
+        color: var(--blue);
+        border-color: #3f5d78;
+        background: #182430;
+      }
+      .shotGrid {
+        display: grid;
+        gap: 10px;
+        padding: 0 18px 18px;
+        min-width: 0;
+      }
+      .shotRow {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #14191e;
+        padding: 12px 14px;
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .shotRow > * {
+        min-width: 0;
+      }
+      .shotTop {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .shotMeta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 13px;
+        color: var(--dim);
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .blockerList {
+        margin: 0 18px 16px;
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+      }
+      .blocker {
+        border: 1px solid #745136;
+        background: #241b14;
+        color: var(--amber);
+        border-radius: 9px;
+        padding: 9px 12px;
+        font-size: 13px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .verifyBox {
+        margin: 0 18px 18px;
+        border: 1px solid #3c5439;
+        background: #162016;
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .verifyBox > * {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .verifyBox.fail {
+        border-color: #745136;
+        background: #241b14;
+      }
+      .kv {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        padding: 0 18px 14px;
+        font-size: 13px;
+        color: var(--dim);
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .kv > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .kv b {
+        color: #f1f4f6;
+        font-weight: 600;
+      }
       [hidden] {
         display: none !important;
       }
@@ -590,7 +739,7 @@
           order: 2;
         }
         #steps {
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 4px;
         }
         .step .num {
@@ -697,6 +846,23 @@
         #cost b {
           font-size: 18px;
         }
+        .shotGrid {
+          padding: 0 12px 14px;
+        }
+        .kv {
+          padding: 0 12px 12px;
+          gap: 5px 10px;
+          font-size: 12px;
+        }
+        .verifyBox,
+        .blockerList {
+          margin: 0 12px 14px;
+          font-size: 12px;
+        }
+        .banner {
+          padding: 9px 11px;
+          font-size: 12px;
+        }
       }
     </style>
   </head>
@@ -732,6 +898,10 @@
         </div>
       </div>
       <div id="notice" role="status"></div>
+      <div class="banner" id="safeBanner">
+        <strong>离线静态快照 · 不会直接执行本机脚本</strong>
+        <code id="safeCmd"></code>
+      </div>
       <div class="board" id="board">
         <aside class="side">
           <section class="card stepsCard">
@@ -779,6 +949,16 @@
           </div>
           <div id="metrics"></div>
           <p id="hint"></p>
+          <div id="renderPanel" hidden>
+            <div class="bar" style="border-top: 1px solid var(--line)">
+              <h2>镜头列表、缓存与渲染状态</h2>
+              <span class="mono dim" id="renderSetBadge"></span>
+            </div>
+            <div class="kv" id="renderSummary"></div>
+            <div class="blockerList" id="blockerList" hidden></div>
+            <div class="shotGrid" id="shotGrid"></div>
+            <div class="verifyBox" id="verifyBox" hidden></div>
+          </div>
         </section>
         <section class="rightCol card" id="editor" hidden>
           <div class="bar">
@@ -824,6 +1004,7 @@
           packet: "音画审片包",
           verify: "画面验收",
           sound_verify: "声音验收",
+          render: "增量渲染",
           patch: "局部替换与验收",
         },
         states = {
@@ -834,13 +1015,14 @@
           rejected: "验收未通过",
           completed: "已完成",
           paused: "已暂停",
-          awaiting_approval: "等待本机授权",
+          awaiting_render_approval: "等待本机渲染授权",
+          awaiting_approval: "等待本机合成授权",
         };
       let editing = false,
         job = clean(),
         idx = Math.max(
           0,
-          S.steps.findIndex((s) => s.op === "patch"),
+          S.steps.findIndex((s) => s.op === "patch" || s.op === "render"),
         ),
         chosen = idx;
       function el(root, tag, content, cls) {
@@ -873,6 +1055,11 @@
         if (["review", "packet"].includes(s.op))
           return "#" + info.first + "–" + info.last + " · " + info.images + " 张图";
         if (s.op === "sound") return s.track + " · " + range(info.window);
+        if (s.op === "render") {
+          const sum = info.facts?.summary;
+          if (sum) return "重画 " + sum.rendered_frames + " · 命中 " + sum.cache_hits;
+          return "待画 " + (info.to_render ?? "—") + " · 命中 " + (info.cache_hits ?? 0);
+        }
         if (s.op === "patch") return "替换 " + info.replacements + " · 保护 " + info.protected_frames;
         return s.ticket.targets.length + " 个目标区间";
       }
@@ -926,7 +1113,14 @@
           press(b, j === i);
           b.onclick = () => preview(j);
         });
-        text("labelB", S.steps[idx].op === "patch" ? "B　修订版" : "B　参考片");
+        text(
+          "labelB",
+          S.steps[idx].op === "patch"
+            ? "B　修订版"
+            : S.steps[idx].op === "render"
+              ? "B　渲染产物"
+              : "B　参考片",
+        );
         text("labelA", pair ? "A　原片" : "A　定位帧");
         $("wipe").value = 12;
         $("wipe").oninput();
@@ -943,7 +1137,26 @@
         $("metrics").replaceChildren();
         const m = (...args) => metric("metrics", ...args);
         let note = "";
-        if (s.op === "patch" || s.op === "verify") {
+        if (s.op === "render") {
+          const sum = f.summary;
+          m("目标帧", sum?.total_frames ?? info.allowed_frames ?? "—");
+          m("缓存命中", sum?.cache_hits ?? info.cache_hits ?? 0, (sum?.cache_hits ?? info.cache_hits ?? 0) > 0);
+          m(
+            sum ? "实际重画" : "待渲染",
+            sum ? sum.rendered_frames : (info.to_render ?? "—"),
+          );
+          m("保护帧", info.protected_frames ?? "—");
+          const drawn = sum?.rendered_frame_numbers?.length
+            ? "本次重画帧：" + sum.rendered_frame_numbers.map((n) => "#" + n).join("、") + "。"
+            : sum
+              ? "本次未重画新帧（全部复用缓存）。"
+              : "仅只读计划，需在本机显式授予 --allow-render 后才调用渲染器。";
+          note =
+            drawn +
+            (f.artifact_set_id ? ` 产物集 ${f.artifact_set_id}。` : "") +
+            (info.blockers?.length ? ` 存在 ${info.blockers.length} 项阻塞。` : "");
+          if (D.cards[idx].some((x) => x.b != null)) note = "拖动分界线预览渲染产物。" + note;
+        } else if (s.op === "patch" || s.op === "verify") {
           m("核对帧数", f.checked_frames ?? "—");
           m(
             "目标帧",
@@ -952,6 +1165,7 @@
           m("保护帧", f.protected_frames ?? info.protected_frames ?? "—");
           m("越界变化", f.unexpected_count ?? "—", f.unexpected_count === 0);
           note = s.op === "patch" ? "另存无声 FFV1 中间片，核对画面和时间戳。" : "以参考片核对画面与时间戳。";
+          if (info.render_set) note = `来源产物集 ${info.render_set}。` + note;
           if (info.audio)
             note =
               `另存 FFV1 + PCM16 · ${info.audio.track} · ${info.audio.rate} Hz · ${info.audio.channels} 声道。` +
@@ -991,6 +1205,128 @@
           const d = el($("hint"), "details");
           el(d, "summary", "查看产物路径");
           for (const path of Object.values(info.artifacts)) el(d, "div", path, "mono");
+        }
+        renderOverview();
+      }
+      function renderOverview() {
+        const shots = D.projectShots || [],
+          lr = D.linkedRender,
+          show = shots.length > 0 || !!lr;
+        hide("renderPanel", !show);
+        if (!show) return;
+        const badge = lr?.artifact_set_id
+          ? "render_set " + lr.artifact_set_id
+          : lr?.plan_id
+            ? "render_plan " + lr.plan_id.slice(0, 12)
+            : shots.length + " 个镜头";
+        text("renderSetBadge", badge);
+        const sumRoot = $("renderSummary");
+        sumRoot.replaceChildren();
+        const kv = (k, v) => {
+          const span = el(sumRoot, "span");
+          span.append(k + " ");
+          el(span, "b", String(v), "mono");
+        };
+        const pendingSteps = S.steps.filter((x) => x.status !== "completed").map((x) => x.id);
+        kv("待处理步骤", pendingSteps.length ? pendingSteps.join("、") : "无");
+        if (lr?.summary) {
+          const sm = lr.summary;
+          kv("目标帧", sm.total_frames ?? "—");
+          kv("缓存命中", sm.cache_hits ?? 0);
+          kv("实际重画", sm.rendered_frames ?? 0);
+          if (sm.ingested_frames) kv("外部回收", sm.ingested_frames);
+          if (sm.corrupt_recovered) kv("损坏重建", sm.corrupt_recovered);
+          if (sm.bypass_cache_frames) kv("安全跳过缓存", sm.bypass_cache_frames);
+          if (lr.protected_frames != null) kv("保护帧", lr.protected_frames);
+          if (lr.protected_neighbors?.length)
+            kv("受保护邻帧", lr.protected_neighbors.map((n) => "#" + n).join(" "));
+          if (sm.rendered_frame_numbers?.length)
+            kv("重画帧号", sm.rendered_frame_numbers.map((n) => "#" + n).join(" "));
+        }
+        const bRoot = $("blockerList");
+        bRoot.replaceChildren();
+        const allBlockers = [...(lr?.blockers || [])];
+        if (S.error)
+          allBlockers.push({
+            code: S.error.type || "error",
+            message: `步骤 ${S.error.step} 失败：${S.error.message}`,
+          });
+        hide("blockerList", !allBlockers.length);
+        for (const b of allBlockers) {
+          const tag = [b.code, b.shot_id ? "镜头 " + b.shot_id : null, b.frame != null ? "#" + b.frame : null]
+            .filter(Boolean)
+            .join(" · ");
+          el(bRoot, "div", (tag ? `[${tag}] ` : "") + b.message, "blocker");
+        }
+        const grid = $("shotGrid");
+        grid.replaceChildren();
+        const byShot = new Map((lr?.shots || []).map((x) => [x.shot_id, x]));
+        const statusText = {
+          implemented: ["已实现", "ok"],
+          interface_reserved: ["接口预留", "warn"],
+          unregistered: ["未注册", "warn"],
+          unconfigured: ["未配置渲染器", ""],
+        };
+        for (const sh of shots) {
+          const card = el(grid, "div", null, "shotRow"),
+            top = el(card, "div", null, "shotTop"),
+            meta = el(card, "div", null, "shotMeta"),
+            rt = byShot.get(sh.id);
+          el(top, "strong", sh.id, "mono");
+          el(top, "span", `成片 ${range(sh)}（${sh.frames} 帧）`, "mono dim");
+          el(top, "span", `源标签 ${sh.source} @ ${sh.source_start}（步进 ${sh.step_q}）`, "mono dim");
+          const [stLabel, stCls] = statusText[sh.adapter_status] || ["未知", ""];
+          el(top, "span", (sh.adapter || "无适配器") + " · " + stLabel, "pill " + stCls);
+          if (sh.scene) el(meta, "span", "场景：" + sh.scene);
+          el(meta, "span", "显式依赖：" + (sh.dependencies ?? 0) + " 项");
+          if (sh.dependencies_complete === false) el(meta, "span", "依赖未完整声明（安全回退不复用缓存）", "bad");
+          if (rt) {
+            const total = rt.total_frames ?? rt.frame_count ?? 0,
+              hits = rt.cache_hits ?? 0,
+              drawn = rt.rendered ?? rt.to_render ?? 0;
+            el(
+              meta,
+              "span",
+              `本次目标 ${total} 帧 · 命中 ${hits} · ${rt.rendered != null ? "重画" : "待画"} ${drawn}`,
+              "mono",
+            );
+            if (rt.ingested) el(meta, "span", `外部回收 ${rt.ingested} 帧`, "mono");
+            if (rt.corrupt_recovered) el(meta, "span", `损坏重建 ${rt.corrupt_recovered} 帧`, "bad");
+            if (rt.blockers?.length) el(meta, "span", `阻塞 ${rt.blockers.length} 项`, "bad");
+          } else {
+            el(meta, "span", "本轮无目标帧（全部受保护）");
+          }
+        }
+        const vBox = $("verifyBox");
+        vBox.replaceChildren();
+        const gate = [...S.steps].reverse().find((x) => x.facts && "passed" in x.facts);
+        hide("verifyBox", !gate);
+        if (gate) {
+          const gf = gate.facts;
+          vBox.className = "verifyBox" + (gf.passed ? "" : " fail");
+          el(
+            vBox,
+            "strong",
+            gf.passed ? "✓ 最终音画验收通过" : "✕ 验收未通过（未发布修订片）",
+            gf.passed ? "state" : "bad",
+          );
+          el(
+            vBox,
+            "div",
+            `画面：核对 ${gf.checked_frames ?? "—"} 帧 · 替换 ${gf.replaced_frames ?? "—"} 帧 · 保护 ${gf.protected_frames ?? "—"} 帧 · 越界变化 ${gf.unexpected_count ?? "—"} · 剩余候选 ${gf.remaining_count ?? "—"}`,
+            "mono",
+          );
+          if (gf.audio) {
+            const a = gf.audio;
+            el(
+              vBox,
+              "div",
+              `音频：轨 ${a.track} · ${a.rate} Hz · ${a.channels} 声道 · 每声道 ${a.checked_samples} 采样 · PCM16 摘要 ${a.passed ? "一致" : "不一致"} (${String(a.decoded_sha256 || "").slice(0, 16)}…)`,
+              "mono",
+            );
+          }
+          if (gate.artifacts?.["revision.mkv"])
+            el(vBox, "div", "独立修订片：" + gate.artifacts["revision.mkv"], "mono dim");
         }
       }
       function field(root, caption, obj, key, kind = "text", arg = [], full = false) {
@@ -1079,8 +1415,10 @@
       function form() {
         const s = job.steps[chosen];
         text("editing", ops[s.op]);
-        $("up").disabled = !chosen || s.op === "patch";
-        $("down").disabled = chosen >= job.steps.length - 1 || job.steps[chosen + 1]?.op === "patch";
+        $("up").disabled = !chosen || s.op === "patch" || s.op === "render";
+        $("down").disabled =
+          chosen >= job.steps.length - 1 ||
+          ["patch", "render"].includes(job.steps[chosen + 1]?.op);
         $("remove").disabled = job.steps.length === 1;
         $("fields").replaceChildren();
         $("limits").replaceChildren();
@@ -1125,11 +1463,26 @@
           f("输出离线报告", s, "report", "checkbox");
           if (D.hasRef) f("比较参考片", s, "compare", "checkbox");
         }
-        if (s.op === "patch")
+        if (s.op === "render") {
+          f("允许隔离并重建损坏缓存（--repair-cache）", s, "repair_cache", "checkbox");
+          el(
+            $("fields"),
+            "div",
+            "阶段一渲染步骤只能位于流程末尾；完成后请在独立的阶段二流程中引用生成的 render_set 进行 patch 预检与单独授权。",
+            "full dim",
+          );
+        }
+        if (s.op === "patch") {
           f("另存音轨", s, "audio_track", "select", [
             ["", D.hasAudio ? "请选择一条音轨" : "无声中间片"],
             ...D.tracks,
           ]);
+          if (D.renderSets?.length)
+            f("绑定渲染产物集（可选）", s, "render_set", "select", [
+              ["", "使用手工 frame_patches 目录"],
+              ...D.renderSets,
+            ]);
+        }
         if (s.op === "packet") {
           const r = s.request;
           f("审片问题（随包导出）", r, "question", "text", [], true).maxLength = 600;
@@ -1194,6 +1547,8 @@
         el(meta, "span", D.frames + " 帧");
         el(meta, "span", editing ? "不影响原记录" : "ID " + S.plan_id.slice(0, 12), "mono");
         text("notice", editing ? "" : S.error?.message || "");
+        text("safeCmd", D.nextSafeAction || "");
+        hide("safeBanner", editing || !D.nextSafeAction);
         text("costTitle", editing ? "原计划用量 · 非草稿" : "预检用量");
         $("cost").replaceChildren();
         metric("cost", "预览图", S.cost.images);
@@ -1243,6 +1598,7 @@
         };
       $("newOp").options[2].disabled = !D.tracks.length;
       for (const [op, label, show] of [
+        ["render", "增量渲染 · 导入画面单", D.canRender],
         ["patch", "局部替换 · 导入画面单", D.canPatch],
         ["verify", "画面验收 · 导入画面单", D.hasRef],
         ["sound_verify", "声音验收 · 导入声音单", D.tracks.length > 1],
@@ -1254,14 +1610,19 @@
       }
       $("newOp").onchange = () => {
         fileError("");
-        text("add", ["patch", "verify", "sound_verify"].includes($("newOp").value) ? "导入 JSON" : "＋ 添加");
+        text(
+          "add",
+          ["render", "patch", "verify", "sound_verify"].includes($("newOp").value)
+            ? "导入 JSON"
+            : "＋ 添加",
+        );
       };
       $("add").onclick = () => {
         const op = $("newOp").value;
         fileError("");
-        if (["patch", "verify", "sound_verify"].includes(op)) {
-          if (op === "patch" && job.steps.at(-1).op === "patch") {
-            fileError("请先移除原来的替换步骤。");
+        if (["render", "patch", "verify", "sound_verify"].includes(op)) {
+          if (["render", "patch"].includes(op) && ["render", "patch"].includes(job.steps.at(-1).op)) {
+            fileError("渲染与替换均须作为独立阶段置于流程末尾，请先移除现有末步。");
             return;
           }
           $("ticketFile").value = "";
@@ -1302,8 +1663,11 @@
           const ticket = { version: 1, source: S.source, targets };
           if (sound) Object.assign(ticket, { track: raw.track, sound_id: raw.sound_id, window: win });
           else ticket.audit_id = raw.audit_id;
-          if (job.steps.length >= 12 || (op === "patch" && job.steps.at(-1).op === "patch"))
-            throw Error("请先移除现有步骤。");
+          if (
+            job.steps.length >= 12 ||
+            (["render", "patch"].includes(op) && ["render", "patch"].includes(job.steps.at(-1).op))
+          )
+            throw Error("请先移除现有末步。");
           insert(op, ticket);
         } catch (err) {
           fileError("无法导入：" + err.message);
@@ -1328,7 +1692,7 @@
           Object.assign(spec, { limit: 8, kind: "all", offset: 0, report: true, compare: false });
         if (op === "sound")
           Object.assign(spec, { track: D.tracks[0], start: 0, end: D.frames, report: false });
-        chosen = job.steps.length - (job.steps.at(-1).op === "patch" ? 1 : 0);
+        chosen = job.steps.length - (["patch", "render"].includes(job.steps.at(-1).op) ? 1 : 0);
         job.steps.splice(chosen, 0, spec);
         render();
       }

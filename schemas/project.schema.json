@@ -233,6 +233,73 @@
       "title": "Options",
       "type": "object"
     },
+    "RenderConfig": {
+      "additionalProperties": false,
+      "description": "Project-level shot rendering configuration and explicit dependency declarations.",
+      "properties": {
+        "default_adapter": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Adapter"
+        },
+        "shots": {
+          "maxProperties": 10000,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "$ref": "#/$defs/ShotRender"
+            }
+          },
+          "title": "Shots",
+          "type": "object"
+        },
+        "dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "max_frames": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Frames"
+        },
+        "max_pixels": {
+          "anyOf": [
+            {
+              "maximum": 250000000,
+              "minimum": 100000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Pixels"
+        }
+      },
+      "title": "RenderConfig",
+      "type": "object"
+    },
     "Scan": {
       "additionalProperties": false,
       "properties": {
@@ -418,6 +485,147 @@
         "source"
       ],
       "title": "Shot",
+      "type": "object"
+    },
+    "ShotRender": {
+      "additionalProperties": false,
+      "description": "Typed render binding for one shot. No scripts, shell commands, URLs or import paths.",
+      "properties": {
+        "adapter": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Adapter",
+          "type": "string"
+        },
+        "scene": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene"
+        },
+        "params": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "patternProperties": {
+                    "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "dependencies_complete": {
+          "default": true,
+          "title": "Dependencies Complete",
+          "type": "boolean"
+        },
+        "output_context": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Output Context",
+          "type": "object"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "title": "ShotRender",
       "type": "object"
     },
     "SoundSettings": {
@@ -650,6 +858,17 @@
       "maxItems": 10000,
       "title": "Shots",
       "type": "array"
+    },
+    "render": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RenderConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "audit": {
       "$ref": "#/$defs/Audit"

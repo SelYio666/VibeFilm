@@ -12,7 +12,19 @@ from pydantic import ValidationError
 
 from . import __version__
 from .media import read_json
-from .spec import Batch, Flow, Notes, Packet, PacketNotes, Project, Repair, Selection, SoundTicket
+from .spec import (
+    Batch,
+    Flow,
+    Notes,
+    Packet,
+    PacketNotes,
+    Project,
+    RenderManifest,
+    RenderRequest,
+    Repair,
+    Selection,
+    SoundTicket,
+)
 from .workflow import Workflow, parse_config
 
 
@@ -41,7 +53,54 @@ def cli():
             "flow",
             "packet",
             "packetnotes",
+            "renderrequest",
+            "rendermanifest",
         ],
+    )
+    sub.add_parser("renderers", help="list registered renderer adapters and their capabilities")
+    rplan = sub.add_parser("render-plan", help="read-only shot-level incremental render plan")
+    rplan.add_argument("request", type=Path, help="RenderRequest or Repair ticket JSON file")
+    rplan.add_argument(
+        "--repair-cache",
+        action="store_true",
+        help="acknowledge and plan quarantine/rebuild of corrupt cache entries",
+    )
+    rrun = sub.add_parser(
+        "render", help="plan or execute local incremental rendering after explicit approval"
+    )
+    rrun.add_argument("request", type=Path, help="RenderRequest or Repair ticket JSON file")
+    rrun.add_argument("--execute", metavar="PLAN_ID", help="run this exact render plan")
+    rrun.add_argument(
+        "--allow-render",
+        action="store_true",
+        help="authorize local renderer execution for approved target frames",
+    )
+    rrun.add_argument("--retry", action="store_true", help="retry an interrupted or failed render")
+    rrun.add_argument(
+        "--repair-cache",
+        action="store_true",
+        help="quarantine and rebuild detected corrupt cache entries",
+    )
+    rmani = sub.add_parser(
+        "render-manifest", help="export a standalone external render task manifest JSON"
+    )
+    rmani.add_argument("request", type=Path, help="RenderRequest or Repair ticket JSON file")
+    rmani.add_argument("--repair-cache", action="store_true")
+    ring = sub.add_parser(
+        "render-ingest", help="validate externally rendered RGB PNGs into an immutable artifact set"
+    )
+    ring.add_argument("request", type=Path, help="RenderRequest or Repair ticket JSON file")
+    ring.add_argument("--source", required=True, help="project-relative directory containing PNG frames")
+    ring.add_argument("--execute", required=True, metavar="PLAN_ID", help="matching render plan ID")
+    ring.add_argument(
+        "--allow-render",
+        action="store_true",
+        help="authorize validated PNG ingestion into a render artifact set",
+    )
+    ring.add_argument("--retry", action="store_true")
+    ring.add_argument("--repair-cache", action="store_true")
+    sub.add_parser("render-status", help="inspect saved render run state and receipt").add_argument(
+        "plan_id"
     )
     packet = sub.add_parser("packet", help="plan a local evidence ZIP and listening page")
     packet.add_argument("job", type=Path)
@@ -54,6 +113,11 @@ def cli():
     flow.add_argument("--execute", metavar="PLAN_ID", help="run pending steps for this exact plan")
     flow.add_argument("--steps", type=int, help="pause after this many new steps")
     flow.add_argument("--retry", action="store_true", help="re-attempt an interrupted or failed step")
+    flow.add_argument(
+        "--allow-render",
+        action="store_true",
+        help="authorize local incremental frame rendering for a render step",
+    )
     flow.add_argument(
         "--allow-patch",
         action="store_true",
@@ -141,6 +205,8 @@ def dispatch(a):
             "flow": Flow,
             "packet": Packet,
             "packetnotes": PacketNotes,
+            "renderrequest": RenderRequest,
+            "rendermanifest": RenderManifest,
         }[a.kind].model_json_schema()
     if a.action == "init":
         from .media import local
@@ -190,8 +256,34 @@ def dispatch(a):
             steps=a.steps,
             retry=a.retry,
             allow_patch=a.allow_patch,
+            allow_render=a.allow_render,
             desk=a.desk,
         )
+    if a.action == "renderers":
+        return {"adapters": w.renderers()}
+    if a.action == "render-plan":
+        return w.render_plan(read_json(a.request), repair_cache=True if a.repair_cache else None)
+    if a.action == "render":
+        return w.render_run(
+            read_json(a.request),
+            a.execute,
+            allow_render=a.allow_render,
+            retry=a.retry,
+            repair_cache=True if a.repair_cache else None,
+        )
+    if a.action == "render-manifest":
+        return w.render_manifest(read_json(a.request), repair_cache=True if a.repair_cache else None)
+    if a.action == "render-ingest":
+        return w.render_ingest(
+            read_json(a.request),
+            a.execute,
+            a.source,
+            allow_render=a.allow_render,
+            retry=a.retry,
+            repair_cache=True if a.repair_cache else None,
+        )
+    if a.action == "render-status":
+        return w.render_status(a.plan_id)
     if a.action == "packet":
         return w.packet(read_json(a.job), a.execute)
     if a.action == "packet-notes":

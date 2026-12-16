@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "Repair": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "source": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "audit_id": {
+          "pattern": "^[0-9a-f]{24}$",
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "audit_id",
+        "targets"
+      ],
+      "title": "Repair",
+      "type": "object"
+    },
+    "ShotRender": {
+      "additionalProperties": false,
+      "description": "Typed render binding for one shot. No scripts, shell commands, URLs or import paths.",
+      "properties": {
+        "adapter": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Adapter",
+          "type": "string"
+        },
+        "scene": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene"
+        },
+        "params": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "patternProperties": {
+                    "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "dependencies_complete": {
+          "default": true,
+          "title": "Dependencies Complete",
+          "type": "boolean"
+        },
+        "output_context": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Output Context",
+          "type": "object"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "title": "ShotRender",
+      "type": "object"
+    },
+    "Span": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "maximum": 99999999,
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Span",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Typed render plan / execution / external handoff request bound to an approved ticket.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "ticket": {
+      "$ref": "#/$defs/Repair"
+    },
+    "shots": {
+      "maxProperties": 256,
+      "patternProperties": {
+        "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+          "$ref": "#/$defs/ShotRender"
+        }
+      },
+      "title": "Shots",
+      "type": "object"
+    },
+    "repair_cache": {
+      "default": false,
+      "title": "Repair Cache",
+      "type": "boolean"
+    },
+    "max_frames": {
+      "anyOf": [
+        {
+          "maximum": 300,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Frames"
+    },
+    "max_pixels": {
+      "anyOf": [
+        {
+          "maximum": 250000000,
+          "minimum": 100000,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Pixels"
+    }
+  },
+  "required": [
+    "version",
+    "ticket"
+  ],
+  "title": "RenderRequest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

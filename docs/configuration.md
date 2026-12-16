@@ -30,7 +30,7 @@
 
 路径基于配置文件所在目录，分隔符 `/`。只接受项目内本地 MP4/M4V/MOV/MKV/WebM；实际可解码性取决于 PyAV 所带编解码器。取第一条非封面视频流，支持恒定几何、正交旋转和常规显示宽高比。无有效显示时间戳、时间戳不严格递增、分辨率中途改变或容器帧数与解码不符时拒绝猜测。请先另存可解码副本，保留原母版。
 
-`validate` 只校验配置结构；`inspect` 才读素材、SRT、时间线和手工点。配置和批注 JSON 各限 4 MB。配置字段未知时拒绝。结构见 [schemas](../schemas/)，跨字段互斥、文件状态、预算等以引擎为准。CLI `schema project|selection|notes|batch|repair|soundticket|flow` 在 `result` 中返回结构。
+`validate` 只校验配置结构；`inspect` 才读素材、SRT、时间线和手工点。配置和批注 JSON 各限 4 MB。配置字段未知时拒绝。结构见 [schemas](../schemas/)，跨字段互斥、文件状态、预算等以引擎为准。CLI `schema project|selection|notes|batch|repair|soundticket|flow|packet|packetnotes|renderrequest|rendermanifest` 在 `result` 中返回结构。
 
 ## 怎么选帧
 
@@ -69,9 +69,9 @@
 - `handoff` 核对 `version/source/run_id`、帧号范围和重复帧。每帧一条、最多 2048 字符。输出是标注帧附近的下一轮选帧建议，不是可执行补丁。纯画面范围任务会转为点选，有声任务则保留原窗口和轨道，使用 `items[].frame` 跳到批注帧；要逐帧放大稀疏样本，显式覆盖 `step:1` 并缩小 `radius`。
 - 批量：参见 [review.batch.json](../examples/review.batch.json)。1–16 个有名称的任务，默认总上限 96 张帧图、9600 万像素；还受每个任务上限约束。`batch FILE` 先计划，核对后 `batch FILE --execute PLAN_ID`。ID 只防参数漂移，不代替用户授权。每组单独提交，中断后用相同参数重跑可复用之前完成的组，不提供跨组事务。
 
-## 可续跑的工作流
+## 可续跑的工作流与增量渲染
 
-[Flow](flow.md) 是独立的 JSON 文件，1–12 个步骤。项目可选设置 `frame_patches`，限定离线 PNG 帧序列的输入目录；不能在流程或 MCP 参数里临时指定目录。`flow --desk` 创建第一份工作台；`flow FILE` 检查预算与历史记录，不执行。
+[Flow](flow.md) 是独立的 JSON 文件，1–12 个步骤。项目可选设置 `frame_patches`，限定离线手工 PNG 帧序列的输入目录；也可选设置 `render`（[增量渲染指南](render.md)），为每个镜头声明已注册的渲染器适配器 ID、强类型 `params`、项目内显式文件依赖 `dependencies`、`dependencies_complete` 及 `output_context`。`render.max_frames` 与 `render.max_pixels` 只能收紧，不得放宽项目 `limits`。`flow --desk` 创建第一份工作台；`flow FILE`、`render-plan FILE` 仅做只读预检，不执行渲染或合成。阶段一 `render` 产出哈希绑定的不可变 `render_set`，阶段二 `patch` 可通过 `render_set` 独立预检并由 `--allow-patch` 单独授权。
 
 ## MCP 和 Python
 
@@ -90,7 +90,11 @@
 | `film_packet_export` | `{"request":原对象,"plan_id":"…"}` | 生成本地 ZIP 和试听页，返回摘要与相对路径，不传媒体 |
 | `film_packet_notes` | `{"notes":审片包批注对象}` | 校验包、帧及轨道别名，返回原时间轴上的复查位置 |
 | `film_flow_plan` | `{"job":流程对象}` | 预检、计划 ID、资源估计与最近检查点 |
-| `film_flow_run` | `{"job":流程对象,"plan_id":"…","steps":1,"retry":false}` | 按顺序执行新步骤，默认一步；遇到 patch 停下等待本机授权 |
+| `film_flow_run` | `{"job":流程对象,"plan_id":"…","steps":1,"retry":false}` | 按顺序执行新步骤，默认一步；遇到 render 或 patch 停下等待本机独立授权 |
+| `film_renderers` | `{}` | 列出已注册渲染器适配器、版本、能力及状态（`implemented` / `interface_reserved`） |
+| `film_render_plan` | `{"request":渲染请求对象}` | 只读镜头级增量渲染计划、源帧坐标、缓存命中/缺失/损坏、阻塞与预算；不执行渲染 |
+| `film_render_manifest` | `{"request":渲染请求对象}` | 非执行式交接：导出并返回独立外部渲染任务清单 JSON；不执行任意程序 |
+| `film_render_status` | `{"plan_id":"…"}` | 查询已保存渲染任务状态、回执与 `artifact_set_id`，供跨会话恢复 |
 | `film_locate` | `{"frame":73}` | 章节、最近标记、镜头和精确源坐标，缺失处为 null |
 | `film_repair_plan` | `{"ticket":返修单的整个JSON对象}` | 只读返修范围、镜头段与保护帧 |
 | `film_verify` | 与 repair_plan 相同 | 全片比对另存的 B；另查 `passed`、未预期变化和剩余候选 |
@@ -99,4 +103,4 @@
 | `film_preview` | `{"frame":24}` | 若项目允许，返回一张不超过 960×960 的主片 JPEG |
 | `film_handoff` | `{"notes":批注文件的整个JSON对象}` | 通过核验的文字与复查坐标 |
 
-Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path)` 读取一份配置快照；项目变化后重新创建对象。方法为 `summary()`、`shot_map(offset=0,limit=30)`、`sound_audit(track,start=0,end=None,against=None,report=False)`、`sound_verify(ticket,against)`、`audit(offset=0,limit=12,kind="all",report=False,compare=False)`、`locate(frame)`、`repair_plan(ticket)`、`verify(ticket)`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)` 、`batch(job,expected_plan=None)`、`packet(request,expected_plan=None)`、`packet_notes(notes)` 和 `flow(job,expected_plan=None,*,steps=None,retry=False,allow_patch=False,desk=False)`。`flow`、`packet`、`packet_notes` 每次都重读项目。MCP 不接受额外文件路径或任意命令，不授权替换帧。示例见 [agent.py](../examples/agent.py)。
+Python 直接使用 `from vibefilm.workflow import Workflow`。`Workflow(path, renderers=None)` 读取一份配置快照并可注入可信宿主构建的 `RendererRegistry`；项目变化后重新创建对象。方法为 `summary()`、`shot_map(offset=0,limit=30)`、`sound_audit(track,start=0,end=None,against=None,report=False)`、`sound_verify(ticket,against)`、`audit(offset=0,limit=12,kind="all",report=False,compare=False)`、`locate(frame)`、`repair_plan(ticket)`、`verify(ticket)`、`renderers()`、`render_plan(request,repair_cache=None)`、`render_manifest(request,repair_cache=None)`、`render_run(request,expected_plan=None,*,allow_render=False,retry=False,repair_cache=None)`、`render_ingest(request,expected_plan,source_dir,*,allow_render=False,retry=False,repair_cache=None)`、`render_status(plan_id)`、`markers()`、`chunks()`、`plan(selection)`、`review(selection)`、`handoff(notes)`、`batch(job,expected_plan=None)`、`packet(request,expected_plan=None)`、`packet_notes(notes)` 和 `flow(job,expected_plan=None,*,steps=None,retry=False,allow_patch=False,allow_render=False,desk=False)`。`flow`、`packet`、`packet_notes` 及全部 `render_*` 方法每次都重读磁盘项目。MCP 不接受额外文件路径或任意命令，不授权渲染或替换帧。示例见 [agent.py](../examples/agent.py) 与 [render_demo.py](../examples/render_demo.py)。

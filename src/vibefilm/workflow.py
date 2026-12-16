@@ -17,10 +17,11 @@ import av
 import PIL
 from PIL import Image, ImageDraw
 
-from . import __version__, audit, conform, repair, sound
+from . import __version__, audit, conform, render, repair, sound
 from .audio import audio_plan, render_tracks
 from .difference import evidence
 from .media import Timeline, digest, fingerprint, folder, local, read_json, write_json
+from .renderers import RendererRegistry, default_registry
 from .spec import Batch, Notes, Project, Selection, clock, seconds
 from .subtitles import read_srt
 
@@ -81,7 +82,10 @@ def viewer(data, dest):
 class Workflow:
     """Bind one trusted project file. No agent-supplied input paths or shell commands."""
 
-    def __init__(self, project):
+    def __init__(self, project, *, renderers: RendererRegistry | None = None):
+        if renderers is not None and not isinstance(renderers, RendererRegistry):
+            raise ValueError("renderers must be a RendererRegistry instance")
+        self._renderers = renderers if renderers is not None else default_registry()
         self.project = Path(project).resolve(strict=True)
         self.root = self.project.parent
         self.config = parse_config(self.project)
@@ -131,6 +135,66 @@ class Workflow:
     def repair_plan(self, ticket):
         return repair.plan(self, ticket)
 
+    def renderers(self):
+        return self._renderers.list()
+
+    def render_plan(self, request, *, repair_cache=None):
+        """Read-only shot-level and frame-level render plan with cache status and blockers."""
+        fresh = Workflow(self.project, renderers=self._renderers)
+        return render.plan(fresh, request, repair_cache=repair_cache)
+
+    def render_manifest(self, request, *, repair_cache=None):
+        """Non-executing handoff: export a standalone render task manifest JSON."""
+        fresh = Workflow(self.project, renderers=self._renderers)
+        return render.export_manifest(fresh, request, repair_cache=repair_cache)
+
+    def render_run(
+        self,
+        request,
+        expected_plan=None,
+        *,
+        allow_render=False,
+        retry=False,
+        repair_cache=None,
+    ):
+        """Execute local incremental rendering after explicit local authorization."""
+        fresh = Workflow(self.project, renderers=self._renderers)
+        return render.execute(
+            fresh,
+            request,
+            expected_plan,
+            allow_render=allow_render,
+            retry=retry,
+            repair_cache=repair_cache,
+        )
+
+    def render_ingest(
+        self,
+        request,
+        expected_plan,
+        source_dir,
+        *,
+        allow_render=False,
+        retry=False,
+        repair_cache=None,
+    ):
+        """Strictly validate externally rendered PNGs and publish an immutable artifact set."""
+        fresh = Workflow(self.project, renderers=self._renderers)
+        return render.ingest(
+            fresh,
+            request,
+            expected_plan,
+            source_dir,
+            allow_render=allow_render,
+            retry=retry,
+            repair_cache=repair_cache,
+        )
+
+    def render_status(self, plan_id):
+        """Inspect saved render execution state and receipt for cross-session recovery."""
+        fresh = Workflow(self.project, renderers=self._renderers)
+        return render.status(fresh, plan_id)
+
     def verify(self, ticket):
         return repair.verify(self, ticket)
 
@@ -173,6 +237,8 @@ class Workflow:
             limits=self.config.limits.model_dump(),
             profiles=list(self.config.profiles),
             allow_preview=self.config.allow_preview,
+            has_render_config=bool(self.config.render),
+            render_adapters=[a["id"] for a in self._renderers.list()],
             track_ids=[x.id for x in self.config.tracks],
             cached=t.cached,
         )
@@ -326,17 +392,28 @@ class Workflow:
             point=record["frames"][ns.index(record["focus"])],
         )
 
-    def flow(self, job, expected_plan=None, *, steps=None, retry=False, allow_patch=False, desk=False):
+    def flow(
+        self,
+        job,
+        expected_plan=None,
+        *,
+        steps=None,
+        retry=False,
+        allow_patch=False,
+        allow_render=False,
+        desk=False,
+    ):
         """Plan or resume the current on-disk project. A plan ID is not permission to edit."""
         from .flow import run
 
         return run(
-            Workflow(self.project),
+            Workflow(self.project, renderers=self._renderers),
             job,
             expected_plan,
             steps=steps,
             retry=retry,
             allow_patch=allow_patch,
+            allow_render=allow_render,
             desk=desk,
         )
 

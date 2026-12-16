@@ -27,7 +27,10 @@ def test_stdio(tmp_path):
         async with stdio_client(proc) as (reader, writer), ClientSession(reader, writer) as client:
             await client.initialize()
             tools = await client.list_tools()
-            assert len(tools.tools) == 19
+            assert len(tools.tools) == 23
+            tool_map = {t.name: t for t in tools.tools}
+            assert "allow_patch" not in tool_map["film_flow_run"].inputSchema["properties"]
+            assert "allow_render" not in tool_map["film_flow_run"].inputSchema["properties"]
 
             async def call(name, **data):
                 result = await client.call_tool("film_" + name, data)
@@ -36,6 +39,10 @@ def test_stdio(tmp_path):
 
             meta = await call("inspect")
             assert meta["frames"] == 96
+            adapters = (await call("renderers"))["adapters"]
+            assert any(a["id"] == "pillow-slate" and a["status"] == "implemented" for a in adapters)
+            assert any(a["id"] == "blender" and a["status"] == "interface_reserved" for a in adapters)
+            assert (await call("render_status", plan_id="0" * 24))["status"] == "not_found"
             req = dict(
                 version=1,
                 selection=dict(frame=24, profile="studio"),

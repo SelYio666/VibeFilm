@@ -43,7 +43,8 @@ vibefilm flow edit.flow.json --execute PLAN_ID --desk
 | `verify` | `ticket` | 对配置的 `reference` 做整片[画面验收](audit.md)。 |
 | `sound_verify` | `ticket`、`against` | 对指定修订轨做窗口内 PCM16 验收。 |
 | `packet` | `request` | [审片包对象](delivery.md)，显式选择 A 画面及 0–2 条音轨，导出 ZIP 和独立试听页。 |
-| `patch` | `ticket`，可选 `audio_track` | 只能放在最后。合成并验证独立 FFV1 修订片。有声片源必须显式指定一条轨道。 |
+| `render` | `ticket`，可选 `shots`、`repair_cache` | 只能放在最后（阶段一）。按镜头增量渲染目标帧并发布哈希绑定的不可变 `render_set`，需本机 `--allow-render` 授权。 |
+| `patch` | `ticket`，可选 `audio_track`、`render_set`、`allow_stale_render_set` | 只能放在最后（阶段二或手工 PNG 路线）。合成并验证独立 FFV1 修订片，需本机 `--allow-patch` 独立授权。绑定 `render_set` 时默认严格核验声明依赖未变更，有声片源必须显式指定一条轨道。 |
 
 `ticket` 是返修单 JSON 对象，不是文件名。先在原版报告上人工标记，再导入工作台：项目有 `reference` 时可加画面验收；有 `frame_patches` 时可加局部替换；有两条及以上声音轨时可加声音验收。网页只初筛输入。重新执行前仍要预检。修改草稿不会改变原记录，发布新工单请先确认片源版本与保护区。
 
@@ -55,7 +56,8 @@ vibefilm flow edit.flow.json --execute PLAN_ID --desk
 | `paused` | 已在步骤边界暂停。复用原流程和计划 ID 继续。 |
 | `running` | 可能仍在运行，也可能进程已中断。先检查写入进程，确认中断后才加 `--retry`。 |
 | `failed` | 查看 `error.step` 与 `error.message`。排除故障后以相同 ID 加 `--retry`。 |
-| `awaiting_approval` | 到达局部替换，须由有权限的本机用户确认。 |
+| `awaiting_render_approval` | 到达阶段一增量渲染，须由有权限的本机用户使用 `--allow-render` 确认。 |
+| `awaiting_approval` | 到达局部替换，须由有权限的本机用户使用 `--allow-patch` 独立确认。 |
 | `rejected` | 验收未通过，不执行后续步骤；查看回执，修订输入后重新预检。 |
 | `completed` | 任务执行完毕。`passed: null` 代表没有验收结论，不代表质量合格。 |
 
@@ -81,4 +83,4 @@ vibefilm flow edit.flow.json --execute PLAN_ID --allow-patch --desk
 
 ## 嵌入 Agent
 
-`film_flow_plan(job=流程对象)` 同时负责预检和恢复进度。获准后 `film_flow_run(job=原对象, plan_id=返回值, steps=1, retry=false)`；MCP 默认只做一个新步骤，不接收路径、`--desk` 或 `allow_patch`。`patch` 在 MCP 上停在待授权。Python 使用 `Workflow(project).flow(job)` 及 `.flow(job, plan_id, steps=1)`；本机受信任调用方可明确传 `allow_patch=True`。每次调用重新读取磁盘项目。仅用于可信的本地工程与缓存，校验和不是来源签名。
+`film_flow_plan(job=流程对象)` 同时负责预检和恢复进度。获准后 `film_flow_run(job=原对象, plan_id=返回值, steps=1, retry=false)`；MCP 默认只做一个新步骤，不接收路径、`--desk`、`allow_render` 或 `allow_patch`。`render` 停在 `awaiting_render_approval`，`patch` 停在 `awaiting_approval`；单条 Flow 不能同时包含 `render` 和 `patch`，保证两阶段独立预检与双授权隔离。Python 使用 `Workflow(project, renderers=...).flow(job)` 及 `.flow(job, plan_id, steps=1)`；本机受信任调用方可分别明确传 `allow_render=True` 或 `allow_patch=True`。每次调用重新读取磁盘项目。仅用于可信的本地工程与缓存，校验和不是来源签名。

@@ -4,13 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vibecoding-film-workflow"
-version = "0.6.0"
+version = "0.7.2"
 description = "Local frame-level film review workflow for agents and human editors"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["av>=18,<19", "Pillow>=10,<14", "pydantic>=2.10,<3", "numpy>=1.26,<3"]
+
+[project.urls]
+Homepage = "https://github.com/SelYio666/VibeFilm"
+Documentation = "https://github.com/SelYio666/VibeFilm/blob/v0.7.2/README.md"
+Issues = "https://github.com/SelYio666/VibeFilm/issues"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.18,<2"]

@@ -18,10 +18,19 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[dev,mcp]"
+      - run: python tools/export_schemas.py
+      - run: git diff --exit-code -- schemas/
       - run: ruff check .
+      - run: ruff format --check .
       - run: python -m pytest -q
       - run: python -m build --wheel
       - run: python examples/make_demo.py demo
+      - name: Install the built wheel and check recovery outside the checkout
+        run: python tools/check_wheel.py
+      - run: python examples/render_demo.py demo/render
+      - run: python examples/slate_cli_demo.py demo/slate
+      - run: vibefilm -p demo/slate/vibefilm.json renderers
+      - run: vibefilm -p demo/slate/vibefilm.json render-plan demo/slate/render.request.json
       - run: python examples/flow_demo.py demo/flow
       - run: vibefilm -p demo/flow/vibefilm.json flow demo/flow/ridge.flow.json --desk
       - run: python examples/flow_demo.py demo/delivery --voiced

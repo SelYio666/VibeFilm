@@ -27,8 +27,9 @@ def patch_dir(w):
     return path
 
 
-def read_frame(w, n):
-    path = patch_dir(w) / f"{n:08d}.png"
+def read_frame(w, n, *, directory=None):
+    base = patch_dir(w) if directory is None else directory
+    path = base / f"{n:08d}.png"
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 32_000_000:
         raise ValueError(f"Expected a local RGB PNG up to 32 MB for frame {n}")
     raw = path.read_bytes()
@@ -39,7 +40,7 @@ def read_frame(w, n):
         return image.copy(), hashlib.sha256(raw).hexdigest()
 
 
-def inputs(w, ticket, audio_track=None):
+def inputs(w, ticket, audio_track=None, render_set=None, *, allow_stale_render_set=False):
     contract = w.repair_plan(ticket)
     t = w.video
     m = t.info
@@ -61,7 +62,12 @@ def inputs(w, ticket, audio_track=None):
         or contract["allowed_frames"] * m["width"] * m["height"] > w.config.limits.max_pixels
     ):
         raise ValueError("Patch exceeds project frame or pixel budget")
-    frames = {n: read_frame(w, n)[1] for s in ticket.targets for n in range(s.start, s.end)}
+    if render_set is not None:
+        from .render import load_artifact_set
+
+        frames, _, _ = load_artifact_set(w, render_set, contract, allow_stale=allow_stale_render_set)
+    else:
+        frames = {n: read_frame(w, n)[1] for s in ticket.targets for n in range(s.start, s.end)}
     clip = None
     if audio_track is not None:
         clip = load(w, audio_track, Span(start=0, end=t.n))
@@ -80,7 +86,17 @@ def audio_info(clip):
     )
 
 
-def signature(frames, clip):
+def signature(frames, clip, render_set=None, dep_hashes=None, allow_stale_render_set=False):
+    if render_set is not None:
+        return digest(
+            [
+                frames,
+                clip.key if clip else None,
+                render_set,
+                dep_hashes or [],
+                bool(allow_stale_render_set),
+            ]
+        )
     return digest([frames, clip.key if clip else None])
 
 
@@ -115,7 +131,7 @@ def check_audio(path, expected):
         )
 
 
-def encode(w, hashes, dest, clip=None):
+def encode(w, hashes, dest, clip=None, *, source_dir=None):
     t = w.video
     dt = t.at(1)
     with (
@@ -137,7 +153,7 @@ def encode(w, hashes, dest, clip=None):
             if n >= t.n or frame.pts != t.pts[n] or frame.time_base != t.unit:
                 raise ValueError("Patch source timing changed")
             if n in hashes:
-                image, sha = read_frame(w, n)
+                image, sha = read_frame(w, n, directory=source_dir)
                 if sha != hashes[n]:
                     raise ValueError("Patch frame changed during export")
             else:
@@ -163,20 +179,39 @@ def encode(w, hashes, dest, clip=None):
     t.unchanged()
 
 
-def render(w, ticket, expected, directory, audio_track=None):
-    _, frames, clip = inputs(w, ticket, audio_track)
-    if signature(frames, clip) != expected:
+def render(
+    w, ticket, expected, directory, audio_track=None, render_set=None, *, allow_stale_render_set=False
+):
+    contract, frames, clip = inputs(
+        w, ticket, audio_track, render_set, allow_stale_render_set=allow_stale_render_set
+    )
+    set_dir = None
+    dep_hashes = None
+    if render_set is not None:
+        from .render import load_artifact_set
+
+        frames, set_dir, dep_hashes = load_artifact_set(
+            w, render_set, contract, allow_stale=allow_stale_render_set
+        )
+    if signature(frames, clip, render_set, dep_hashes, allow_stale_render_set) != expected:
         raise ValueError("Patch input changed; plan again")
     with TemporaryDirectory(dir=directory, prefix=".draft-") as temp:
         draft = Path(temp) / "draft.mkv"
         expected_audio = audio_info(clip) if clip is not None else None
-        encode(w, frames, draft, clip)
+        if set_dir is None:
+            encode(w, frames, draft, clip)
+        else:
+            encode(w, frames, draft, clip, source_dir=set_dir)
         check = copy(w)
         check.ref = draft
         check.reference = None
         result = check.verify(ticket)
         result["adapter"] = "png-ffv1"
         result["replaced_frames"] = len(frames)
+        if render_set is not None:
+            result["render_set"] = render_set
+            if allow_stale_render_set:
+                result["allow_stale_render_set"] = True
         audio = check_audio(draft, expected_audio)
         if audio is not None:
             result["audio"] = audio
@@ -188,6 +223,19 @@ def render(w, ticket, expected, directory, audio_track=None):
             final = directory / name
             if final.exists() or final.is_symlink():
                 raise ValueError("Revision destination already exists")
+            if set_dir is not None:
+                # Re-verify render_set & declared dependency freshness before publishing revision.
+                after_frames, _, after_deps = load_artifact_set(
+                    w, render_set, contract, allow_stale=allow_stale_render_set
+                )
+                if (
+                    signature(after_frames, clip, render_set, after_deps, allow_stale_render_set)
+                    != expected
+                ):
+                    raise ValueError(
+                        "Patch render_set or dependencies changed during export; plan again"
+                    )
+            w.video.unchanged()
             draft.rename(final)
             result["artifacts"] = {"revision.mkv": final.relative_to(w.root).as_posix()}
         return result

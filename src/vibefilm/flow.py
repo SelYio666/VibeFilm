@@ -10,10 +10,10 @@ from pathlib import Path
 import av
 import PIL
 
-from . import __version__, audit, patch, repair, sound
+from . import __version__, audit, patch, render, repair, sound
 from .media import digest, fingerprint, folder, read_json, write_json
 from .packet import run as run_packet
-from .spec import Flow, Span
+from .spec import Flow, RenderRequest, Span
 
 
 def cost(w, s):
@@ -70,20 +70,78 @@ def cost(w, s):
             reference=repair.revision(w).sha,
             check_frames=w.video.n,
         )
+    elif s.op == "render":
+        req = RenderRequest(version=1, ticket=s.ticket, shots=s.shots, repair_cache=s.repair_cache)
+        p = render.plan(w, req)
+        info.update(
+            images=p["budget"]["requested_frames"],
+            pixels=p["budget"]["requested_pixels"],
+            contract=p["repair_plan_id"],
+            render_plan_id=p["plan_id"],
+            allowed_frames=p["allowed_frames"],
+            protected_frames=p["protected_frames"],
+            protected_neighbors=p["protected_neighbors"],
+            cache_hits=p["budget"]["cache_hit_frames"],
+            to_render=p["budget"]["render_frames"],
+            corrupt_cache_frames=p["budget"]["corrupt_cache_frames"],
+            bypass_cache_frames=p["budget"]["bypass_cache_frames"],
+            can_execute=p["can_execute"],
+            can_export_manifest=p["can_export_manifest"],
+            shots=p["shots"],
+            blockers=p["blockers"],
+            corrupt_frames=p["corrupt_frames"],
+            next_action=p["next_action"],
+            requires_local_render_approval=True,
+        )
     elif s.op == "patch":
-        contract, frames, clip = patch.inputs(w, s.ticket, s.audio_track)
+        contract, frames, clip = patch.inputs(
+            w, s.ticket, s.audio_track, s.render_set, allow_stale_render_set=s.allow_stale_render_set
+        )
+        dep_hashes = None
+        if s.render_set is not None:
+            _, _, dep_hashes = render.load_artifact_set(
+                w, s.render_set, contract, allow_stale=s.allow_stale_render_set
+            )
         if clip is not None:
             info.update(audio=patch.audio_info(clip), audio_bytes=clip.pcm.nbytes)
         info.update(
             contract=contract["plan_id"],
-            patch_digest=patch.signature(frames, clip),
+            patch_digest=patch.signature(
+                frames, clip, s.render_set, dep_hashes, s.allow_stale_render_set
+            ),
             replacements=len(frames),
             protected_frames=contract["protected_frames"],
             check_frames=w.video.n,
             adapter="png-ffv1",
             requires_local_approval=True,
         )
+        if s.render_set is not None:
+            info["render_set"] = s.render_set
+            info["render_set_dependencies"] = dep_hashes
+            if s.allow_stale_render_set:
+                info["allow_stale_render_set"] = True
     return info
+
+
+def _step_identity(item):
+    if item["op"] != "render":
+        return item
+    # Bind immutable inputs and render_plan_id (not transient cache hit/miss counts) so a Flow plan_id
+    # stays stable across cold -> running -> retry -> completed while changing on any input/param change.
+    keys = (
+        "id",
+        "op",
+        "images",
+        "pixels",
+        "audio_bytes",
+        "contract",
+        "render_plan_id",
+        "allowed_frames",
+        "protected_frames",
+        "protected_neighbors",
+        "requires_local_render_approval",
+    )
+    return {k: item[k] for k in keys}
 
 
 def preflight(w, spec):
@@ -101,7 +159,7 @@ def preflight(w, spec):
         w.subtitle_digest,
         w.config.model_dump(exclude_unset=True),
         spec.model_dump(),
-        items,
+        [_step_identity(item) for item in items],
     ]
     return dict(
         version=1,
@@ -114,7 +172,7 @@ def preflight(w, spec):
     )
 
 
-def execute(w, s, info, directory):
+def execute(w, s, info, directory, *, retry=False):
     if s.op == "packet":
         return run_packet(w, s.request, info["packet_id"])
     if s.op == "audit":
@@ -127,8 +185,19 @@ def execute(w, s, info, directory):
         return w.verify(s.ticket)
     if s.op == "sound_verify":
         return w.sound_verify(s.ticket, s.against)
+    if s.op == "render":
+        req = RenderRequest(version=1, ticket=s.ticket, shots=s.shots, repair_cache=s.repair_cache)
+        return render.execute(w, req, info["render_plan_id"], allow_render=True, retry=retry)
     if s.op == "patch":
-        return patch.render(w, s.ticket, info["patch_digest"], directory, s.audio_track)
+        return patch.render(
+            w,
+            s.ticket,
+            info["patch_digest"],
+            directory,
+            s.audio_track,
+            s.render_set,
+            allow_stale_render_set=s.allow_stale_render_set,
+        )
     raise ValueError("Unknown operation")
 
 
@@ -169,6 +238,12 @@ def inventory(w, artifacts):
         for name in manifest["hashes"]:
             ref = (path.parent / name).as_posix()
             hashes[ref] = stamped(w, ref)
+    if "render_set" in artifacts:
+        path = Path(artifacts["render_set"])
+        manifest = read_json(w.root / path)
+        for entry in manifest["frames"].values():
+            ref = (path.parent / entry["file"]).as_posix()
+            hashes[ref] = stamped(w, ref)
     return digest(hashes)
 
 
@@ -200,7 +275,7 @@ def restore(w, path, plan):
     return state
 
 
-def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
+def advance(w, spec, plan, directory, state, steps, retry, allow_patch, allow_render):
     path = directory / "state.json"
     if state["status"] in ("completed", "rejected"):
         return
@@ -210,6 +285,10 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
     for i in range(start, min(len(spec.steps), start + steps)):
         step = spec.steps[i]
         info = plan["steps"][i]
+        if step.op == "render" and not allow_render:
+            state.update(status="awaiting_render_approval")
+            save(path, state)
+            return
         if step.op == "patch" and not allow_patch:
             state.update(status="awaiting_approval")
             save(path, state)
@@ -217,9 +296,19 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
         state.pop("error", None)
         state.update(status="running", attempts=state["attempts"] + 1)
         save(path, state)
+        next_state = None
+        created_revision: Path | None = None
+        receipt_written: Path | None = None
         try:
             w.video.unchanged()
-            result = execute(w, step, info, directory)
+            if step.op == "render":
+                result = execute(w, step, info, directory, retry=retry)
+            else:
+                result = execute(w, step, info, directory)
+            if step.op == "patch":
+                rev_rel = result.get("artifacts", {}).get("revision.mkv")
+                if rev_rel:
+                    created_revision = w.root / rev_rel
             if step.op == "review" and result["run_id"] != info["run_id"]:
                 raise ValueError("Review inputs changed")
             if step.op in ("sound", "sound_verify"):
@@ -233,8 +322,21 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
             w.video.unchanged()
             receipt = directory / f"step-{i + 1:02}.json"
             write_json(receipt, result)
+            receipt_written = receipt
+            raw_artifacts = result.get("artifacts", {})
+            if step.op == "render":
+                # Bind only immutable per-execution render artifacts so Flow checkpoints verify PNG
+                # and manifest tampering without colliding with later warm runs or status pointers.
+                bound = {}
+                if "render_manifest.json" in raw_artifacts:
+                    bound["render_manifest.json"] = raw_artifacts["render_manifest.json"]
+                if "render_set" in raw_artifacts:
+                    bound["render_set"] = raw_artifacts["render_set"]
+                if "receipt.json" in raw_artifacts:
+                    bound["render_receipt"] = raw_artifacts["receipt.json"]
+                raw_artifacts = bound
             artifacts = {
-                **result.get("artifacts", {}),
+                **raw_artifacts,
                 "receipt": receipt.relative_to(w.root).as_posix(),
             }
             facts = {
@@ -251,6 +353,16 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
                     "unexpected_count",
                     "remaining_count",
                     "replaced_frames",
+                    "render_set",
+                    "allow_stale_render_set",
+                    "artifact_set_id",
+                    "execution_id",
+                    "provenance",
+                    "summary",
+                    "shots",
+                    "invocations",
+                    "next_action",
+                    "mode",
                     "targets",
                     "passed",
                     "delay",
@@ -260,22 +372,37 @@ def advance(w, spec, plan, directory, state, steps, retry, allow_patch):
             if step.op == "sound":
                 facts["counts"] = [t["counts"] for t in result["tracks"]]
             record = dict(id=step.id, facts=facts, artifacts=artifacts, checksum=inventory(w, artifacts))
-        except Exception as e:
+            next_done = [*state["done"], record]
+            next_status = (
+                "rejected"
+                if result.get("passed") is False
+                else "completed"
+                if i + 1 == len(spec.steps)
+                else "paused"
+            )
+            next_state = state | {"done": next_done, "status": next_status}
+            save(path, next_state)
+            state.clear()
+            state.update(next_state)
+        except BaseException as e:
+            # Never delete the referenced revision after an atomic checkpoint succeeded.
+            if next_state is not None and restore(w, path, plan) == next_state:
+                raise
+            if created_revision is not None:
+                created_revision.unlink(missing_ok=True)
+            if receipt_written is not None:
+                receipt_written.unlink(missing_ok=True)
+            if not isinstance(e, Exception):
+                raise
             state.update(
                 status="failed",
                 error={"step": step.id, "message": str(e)[:400], "type": type(e).__name__},
             )
-            save(path, state)
+            try:
+                save(path, state)
+            except OSError:
+                raise e from None
             return
-        state["done"].append(record)
-        state["status"] = (
-            "rejected"
-            if result.get("passed") is False
-            else "completed"
-            if i + 1 == len(spec.steps)
-            else "paused"
-        )
-        save(path, state)
         if state["status"] == "rejected":
             return
 
@@ -291,7 +418,9 @@ def snapshot(w, spec, plan, state, path):
         else:
             item["status"] = (
                 state["status"]
-                if i == len(done) and state["status"] in ("failed", "running", "awaiting_approval")
+                if i == len(done)
+                and state["status"]
+                in ("failed", "running", "awaiting_approval", "awaiting_render_approval")
                 else "pending"
             )
         items.append(item)
@@ -312,13 +441,13 @@ def snapshot(w, spec, plan, state, path):
     )
 
 
-def run(w, job, expected_plan, *, steps, retry, allow_patch, desk):
+def run(w, job, expected_plan, *, steps, retry, allow_patch, allow_render=False, desk):
     spec = Flow.model_validate(job)
     if steps is not None and (type(steps) is not int or not 1 <= steps <= 12):
         raise ValueError("Choose 1..12 steps to run")
-    if any(type(x) is not bool for x in (retry, allow_patch, desk)):
+    if any(type(x) is not bool for x in (retry, allow_patch, allow_render, desk)):
         raise ValueError("Flow flags must be boolean")
-    if expected_plan is None and (steps is not None or allow_patch or retry):
+    if expected_plan is None and (steps is not None or allow_patch or allow_render or retry):
         raise ValueError("Execution flags need --execute PLAN_ID")
     plan = preflight(w, spec)
     key = plan["plan_id"]
@@ -334,7 +463,7 @@ def run(w, job, expected_plan, *, steps, retry, allow_patch, desk):
         with exclusive(directory):
             state = restore(w, path, plan)
             if expected_plan is not None:
-                advance(w, spec, plan, directory, state, steps or 12, retry, allow_patch)
+                advance(w, spec, plan, directory, state, steps or 12, retry, allow_patch, allow_render)
             result = snapshot(w, spec, plan, state, path)
             if desk:
                 from .flow_desk import export

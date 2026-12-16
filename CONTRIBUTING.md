@@ -17,6 +17,10 @@ python -m build --wheel
 - Delivery check: `python examples/flow_demo.py demo/delivery --voiced`. Inspect the final audio digest, verify that the unselected score is absent from the packet, play the packet at half speed offline, then export and validate a `packet-notes` reply against this project.
 - Keep validation in `spec.py`, frame math in `media.py`, export and cost policies in `workflow.py`, and transports thin. If the wire format changes, update the protocol docs, schemas and version policy together. Never use shell commands from project metadata. When filing a bug, include `doctor`, a synthetic reproduction and expected vs actual frame numbers, not private files.
 
+## Wheel check
+
+In a disposable test environment with development dependencies, build a single wheel under `dist/` and generate the Orbit example with `python examples/make_demo.py demo`. Then run `python tools/check_wheel.py`. This replaces the package in the active environment with that wheel, runs the recovery suites from a temporary directory and checks a batch plan against the example.
+
 ## Release checklist
 
 1. Check the package/repository name and intended license. Ensure you have rights to publish every file, including screenshots, and check third-party codec or model terms separately. Do not redistribute dependencies or weights by default.

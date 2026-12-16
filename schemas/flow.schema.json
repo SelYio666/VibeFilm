@@ -206,6 +206,24 @@
           "default": null,
           "title": "Audio Track"
         },
+        "render_set": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{24}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Render Set"
+        },
+        "allow_stale_render_set": {
+          "default": false,
+          "title": "Allow Stale Render Set",
+          "type": "boolean"
+        },
         "ticket": {
           "$ref": "#/$defs/Repair"
         }
@@ -216,6 +234,46 @@
         "ticket"
       ],
       "title": "PatchStep",
+      "type": "object"
+    },
+    "RenderStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "const": "render",
+          "title": "Op",
+          "type": "string"
+        },
+        "ticket": {
+          "$ref": "#/$defs/Repair"
+        },
+        "shots": {
+          "maxProperties": 256,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "$ref": "#/$defs/ShotRender"
+            }
+          },
+          "title": "Shots",
+          "type": "object"
+        },
+        "repair_cache": {
+          "default": false,
+          "title": "Repair Cache",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "ticket"
+      ],
+      "title": "RenderStep",
       "type": "object"
     },
     "Repair": {
@@ -424,6 +482,147 @@
       "title": "Selection",
       "type": "object"
     },
+    "ShotRender": {
+      "additionalProperties": false,
+      "description": "Typed render binding for one shot. No scripts, shell commands, URLs or import paths.",
+      "properties": {
+        "adapter": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$",
+          "title": "Adapter",
+          "type": "string"
+        },
+        "scene": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene"
+        },
+        "params": {
+          "maxProperties": 64,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "patternProperties": {
+                    "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "dependencies": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "dependencies_complete": {
+          "default": true,
+          "title": "Dependencies Complete",
+          "type": "boolean"
+        },
+        "output_context": {
+          "maxProperties": 32,
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Output Context",
+          "type": "object"
+        }
+      },
+      "required": [
+        "adapter"
+      ],
+      "title": "ShotRender",
+      "type": "object"
+    },
     "SoundStep": {
       "additionalProperties": false,
       "properties": {
@@ -582,6 +781,7 @@
             "audit": "#/$defs/AuditStep",
             "packet": "#/$defs/PacketStep",
             "patch": "#/$defs/PatchStep",
+            "render": "#/$defs/RenderStep",
             "review": "#/$defs/ReviewStep",
             "sound": "#/$defs/SoundStep",
             "sound_verify": "#/$defs/AudioCheckStep",
@@ -601,6 +801,9 @@
           },
           {
             "$ref": "#/$defs/CheckStep"
+          },
+          {
+            "$ref": "#/$defs/RenderStep"
           },
           {
             "$ref": "#/$defs/PatchStep"

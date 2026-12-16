@@ -181,6 +181,165 @@ class SoundSettings(Spec):
     jump: float = Field(default=0.65, gt=0, le=2)
 
 
+RenderScalar = bool | int | float | str | None
+RenderParamValue = RenderScalar | list[RenderScalar] | dict[Id, RenderScalar]
+_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$")
+
+
+def _check_scalar(value):
+    if isinstance(value, str) and len(value) > 512:
+        raise ValueError("Render parameter string exceeds 512 characters")
+
+
+def _check_param_value(value):
+    if isinstance(value, list):
+        if len(value) > 64:
+            raise ValueError("Render parameter list exceeds 64 items")
+        for item in value:
+            _check_scalar(item)
+    elif isinstance(value, dict):
+        if len(value) > 32:
+            raise ValueError("Render parameter object exceeds 32 keys")
+        for key, item in value.items():
+            if not _ID_RE.fullmatch(key):
+                raise ValueError("Invalid nested render parameter key")
+            _check_scalar(item)
+    else:
+        _check_scalar(value)
+
+
+def _check_dep_paths(paths):
+    if len(set(paths)) != len(paths):
+        raise ValueError("Duplicate render dependency path")
+    for dep in paths:
+        if not dep or len(dep) > 1024 or ":" in dep or "\\" in dep or dep.startswith("/"):
+            raise ValueError("Render dependencies must be project-relative paths with / only")
+        if ".." in dep.split("/"):
+            raise ValueError("Render dependencies cannot traverse parent directories")
+
+
+class ShotRender(Spec):
+    """Typed render binding for one shot. No scripts, shell commands, URLs or import paths."""
+
+    adapter: Id
+    scene: str | None = Field(default=None, min_length=1, max_length=160)
+    params: dict[Id, RenderParamValue] = Field(default_factory=dict, max_length=64)
+    dependencies: list[str] = Field(default_factory=list, max_length=64)
+    dependencies_complete: bool = True
+    output_context: dict[Id, RenderScalar] = Field(default_factory=dict, max_length=32)
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.scene is not None and not self.scene.strip():
+            raise ValueError("Scene label cannot be blank")
+        _check_dep_paths(self.dependencies)
+        for value in self.params.values():
+            _check_param_value(value)
+        for value in self.output_context.values():
+            _check_scalar(value)
+        return self
+
+
+class RenderConfig(Spec):
+    """Project-level shot rendering configuration and explicit dependency declarations."""
+
+    default_adapter: Id | None = None
+    shots: dict[Id, ShotRender] = Field(default_factory=dict, max_length=10000)
+    dependencies: list[str] = Field(default_factory=list, max_length=64)
+    max_frames: int | None = Field(default=None, ge=1, le=300)
+    max_pixels: int | None = Field(default=None, ge=100000, le=250000000)
+
+    @model_validator(mode="after")
+    def check(self):
+        _check_dep_paths(self.dependencies)
+        return self
+
+
+class RenderRequest(Spec):
+    """Typed render plan / execution / external handoff request bound to an approved ticket."""
+
+    version: Literal[1]
+    ticket: Repair
+    shots: dict[Id, ShotRender] = Field(default_factory=dict, max_length=256)
+    repair_cache: bool = False
+    max_frames: int | None = Field(default=None, ge=1, le=300)
+    max_pixels: int | None = Field(default=None, ge=100000, le=250000000)
+
+
+class DependencyHash(Spec):
+    path: str = Field(min_length=1, max_length=1024)
+    sha256: str = Field(pattern="^[0-9a-f]{64}$")
+
+
+class RenderManifestTask(Spec):
+    frame: Index
+    time: str = Field(min_length=1, max_length=32)
+    time_q: str = Field(min_length=1, max_length=64)
+    end_q: str = Field(min_length=1, max_length=64)
+    pts: int
+    time_base: str = Field(min_length=1, max_length=64)
+    shot_id: Id
+    local_frame: Index
+    source_label: str = Field(min_length=1, max_length=160)
+    source_q: str = Field(min_length=1, max_length=64)
+    source_frame: Index | None = None
+    step_q: str = Field(min_length=1, max_length=64)
+    width: int = Field(ge=1, le=16384)
+    height: int = Field(ge=1, le=16384)
+    adapter: Id
+    adapter_version: str = Field(min_length=1, max_length=64)
+    adapter_kind: Literal["pillow", "external"]
+    adapter_status: Literal["implemented", "interface_reserved"]
+    scene: str | None = None
+    params: dict[Id, RenderParamValue] = Field(default_factory=dict)
+    output_context: dict[Id, RenderScalar] = Field(default_factory=dict)
+    dependencies: list[DependencyHash] = Field(default_factory=list)
+    dependencies_complete: bool
+    cacheable: bool
+    cache_key: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    cache_status: Literal["hit", "miss", "corrupt", "bypass_uncacheable"]
+    expected_file: str = Field(pattern=r"^[0-9]{8}\.png$")
+
+
+class RenderOutputRules(Spec):
+    format: Literal["PNG"] = "PNG"
+    mode: Literal["RGB"] = "RGB"
+    width: int = Field(ge=1, le=16384)
+    height: int = Field(ge=1, le=16384)
+    max_file_bytes: int = Field(default=32_000_000, ge=1024, le=32_000_000)
+    expected_frame_count: int = Field(ge=1, le=300)
+    exact_frames: list[Index] = Field(min_length=1, max_length=300)
+
+
+class RenderBudget(Spec):
+    max_frames: int = Field(ge=1, le=300)
+    max_pixels: int = Field(ge=100000, le=250000000)
+    requested_frames: int = Field(ge=1, le=300)
+    requested_pixels: int = Field(ge=1)
+    cache_hit_frames: int = Field(ge=0)
+    render_frames: int = Field(ge=0)
+    render_pixels: int = Field(ge=0)
+    corrupt_cache_frames: int = Field(ge=0)
+    bypass_cache_frames: int = Field(ge=0)
+
+
+class RenderManifest(Spec):
+    """Standalone render task manifest for local audit or external renderer handoff."""
+
+    version: Literal[1]
+    engine: str = Field(min_length=1, max_length=32)
+    execution: Literal["local_or_external", "external_handoff_only"]
+    plan_id: str = Field(pattern="^[0-9a-f]{24}$")
+    repair_plan_id: str = Field(pattern="^[0-9a-f]{24}$")
+    source: str = Field(pattern="^[0-9a-f]{64}$")
+    protected_frames: int = Field(ge=0)
+    protected_neighbors: list[Index]
+    budget: RenderBudget
+    output_validation: RenderOutputRules
+    tasks: list[RenderManifestTask] = Field(min_length=1, max_length=300)
+    checksum: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class SoundTicket(Spec):
     version: Literal[1]
     source: str = Field(pattern="^[0-9a-f]{64}$")
@@ -210,6 +369,7 @@ class Project(Spec):
     timeline: str | None = Field(default=None, min_length=1, max_length=1024)
     sound: SoundSettings = Field(default_factory=SoundSettings)
     shots: list[Shot] = Field(default_factory=list, max_length=10000)
+    render: RenderConfig | None = None
     audit: Audit = Field(default_factory=Audit)
     scan: Scan = Field(default_factory=Scan)
     defaults: Settings = Field(default_factory=Settings)
@@ -227,6 +387,11 @@ class Project(Spec):
             raise ValueError("Duplicate cue id")
         if len({t.id for t in self.tracks}) != len(self.tracks):
             raise ValueError("Duplicate track id")
+        if self.render is not None:
+            if self.render.max_frames is not None and self.render.max_frames > self.limits.max_frames:
+                raise ValueError("render.max_frames cannot exceed limits.max_frames")
+            if self.render.max_pixels is not None and self.render.max_pixels > self.limits.max_pixels:
+                raise ValueError("render.max_pixels cannot exceed limits.max_pixels")
         for config in [self.defaults, *[self.settings(k) for k in self.profiles]]:
             if config.listen and not self.tracks:
                 raise ValueError("listen requires at least one track")
@@ -381,11 +546,27 @@ class CheckStep(Spec):
     ticket: Repair
 
 
+class RenderStep(Spec):
+    id: Id
+    op: Literal["render"]
+    ticket: Repair
+    shots: dict[Id, ShotRender] = Field(default_factory=dict, max_length=256)
+    repair_cache: bool = False
+
+
 class PatchStep(Spec):
     id: Id
     op: Literal["patch"]
     audio_track: Id | None = None
+    render_set: str | None = Field(default=None, pattern="^[0-9a-f]{24}$")
+    allow_stale_render_set: bool = False
     ticket: Repair
+
+    @model_validator(mode="after")
+    def stale_requires_set(self):
+        if self.allow_stale_render_set and self.render_set is None:
+            raise ValueError("allow_stale_render_set requires render_set")
+        return self
 
 
 class AudioCheckStep(Spec):
@@ -396,7 +577,14 @@ class AudioCheckStep(Spec):
 
 
 FlowStep = Annotated[
-    ReviewStep | AuditStep | SoundStep | CheckStep | PatchStep | AudioCheckStep | PacketStep,
+    ReviewStep
+    | AuditStep
+    | SoundStep
+    | CheckStep
+    | RenderStep
+    | PatchStep
+    | AudioCheckStep
+    | PacketStep,
     Field(discriminator="op"),
 ]
 
@@ -415,4 +603,6 @@ class Flow(Spec):
             raise ValueError("Step ids must be unique")
         if any(s.op == "patch" for s in self.steps[:-1]):
             raise ValueError("Only the last step may be a patch")
+        if any(s.op == "render" for s in self.steps[:-1]):
+            raise ValueError("Only the last step may be a render")
         return self

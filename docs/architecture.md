@@ -43,7 +43,7 @@ Workflow：检查 → 标记/分组 → 预算计划 → 局部导出 → 批注
 | 项目与一手资料 | 值得借鉴的能力 | 在 VibeFilm 中如何取舍 |
 |---|---|---|
 | [Agent Skills](https://agentskills.io/specification) | 用简短的技能入口和按需读取的参考资料表达操作方法 | 公共 Skill 与个人经验分离；不把执行逻辑堆进提示词 |
-| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) · [服务端指南](https://modelcontextprotocol.io/docs/develop/build-server) | 结构化工具、stdio 与客户端交互 | 已提供 19 个工具；默认不返回图，不暴露通用 shell，也不强迫每个宿主都用 MCP |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) · [服务端指南](https://modelcontextprotocol.io/docs/develop/build-server) | 结构化工具、stdio 与客户端交互 | 已提供 23 个工具（新增只读渲染计划/清单/状态查询）；默认不返回图，不暴露通用 shell，不执行渲染或合成 |
 | [PyAV 时间模型](https://pyav.org/docs/stable/api/time.html) · [ffprobe](https://ffmpeg.org/ffprobe.html) | 帧的 PTS 与时间基；按帧检查元数据 | 用 PyAV 做索引和解码；ffprobe 可独立复查，不要求单独安装其 CLI |
 | [OpenRV](https://github.com/AcademySoftwareFoundation/OpenRV) | 把媒体播放、版本检查与审片作为独立工作流 | 学习帧导航与版本检查；首版选择无需安装播放器的离线小样，不做专业调色监看 |
 | [PySceneDetect](https://www.scenedetect.com/docs/latest/api/detectors.html) | 自适应差分、内容变化和渐变检测适合不同类型的剪点 | 下一步做可替换的检测器，按片型比较误报、漏报；暂不让轻量灰度差分宣称理解镜头 |
@@ -84,11 +84,18 @@ Workflow：检查 → 标记/分组 → 预算计划 → 局部导出 → 批注
 - [审片包](delivery.md) 使用单独的字段白名单。A 画面按选择器取样，只导出明确点名的连续音频，离线试听页与 ZIP 分开。外部反馈不能直接变成返修单。
 - 局部 PNG 返修可明确指定一条音轨。按画面时间轴封装 PCM16，重新解码临时成片核对，再决定是否保留。
 
+### 0.7 · 渲染器适配框架与镜头级增量渲染
+
+- [渲染器适配层](render.md) 统一 `RendererAdapter`、`PillowAdapter`、`ExternalManifestAdapter` 与显式 `RendererRegistry`。核心包零依赖 `examples/`，内置安全声明式 `pillow-slate`、通用外部清单/PNG 回收通道，并将 `blender` / `remotion` 显式标记为 `interface_reserved`。
+- 区分整单 `plan_id` 与单帧 64 位 SHA-256 `cache_key`（绑定适配器/版本、精确有理数源坐标、尺寸、镜头强类型参数、输出上下文与依赖文件内容哈希），不可完整声明依赖时安全回退为不复用缓存；逐帧加锁原子落盘、损坏缓存检测与 `--repair-cache` 隔离重建。
+- 采用两阶段衔接与双授权隔离：阶段一（`render` / `awaiting_render_approval` / `--allow-render`）生成只含获准帧、绑定哈希的不可变 `artifact_set_id`；阶段二（独立 `patch` 预检 `render_set` / `awaiting_approval` / `--allow-patch`）整片编码并逐帧 RGB24 + 逐采样 PCM16 复核。原有手工 `frame_patches` 路线继续可用。
+- 升级离线工作台，展示镜头列表、渲染范围、缓存命中、阻塞/失败原因、下一条安全操作与最终音画验收；MCP 仅新增只读计划、状态查询与非执行清单导出（共 23 个工具）。
+
 ### 下一步 · 尚未实现
 
-1. OTIO 嵌套与多层合成的多来源映射。跨重剪版批注先显示对齐依据，不静默迁移。
-2. 更多渲染桥接、多音轨交付和多分支调度，保留人工授权、成本预估和失败重试。针对交付编码另做容差可解释的视觉复核，不放松无损母版验收。
-3. 可选镜头检测器与更丰富的样片基准；同窗分轨增加响度匹配对照和跨窗口事件合并。
+1. Blender / Remotion 受控本地执行桥接器（当前为 `interface_reserved` 清单与 PNG 回收契约）、多音轨交付与多分支调度，继续保留人工授权、成本预估和失败重试。
+2. OTIO 嵌套与多层合成的多来源映射。跨重剪版批注先显示对齐依据，不静默迁移。
+3. 针对交付编码另做容差可解释的视觉复核（不放松无损母版验收）；可选镜头检测器、同窗分轨响度对照与跨项目长期记忆。
 
 **不建议首版就做**：通用非线性剪辑器、默认联网的素材库、绑定一家多模态模型、整片全帧上传或自动下载大量模型。它们增加部署和授权成本，却不能保证人与 Agent 正在讨论同一版同一帧。
 
