@@ -71,7 +71,7 @@ CLI 的 `ok` 和返回码描述命令是否成功返回结果。自动化必须�
 
 先用 `repair-plan` 核对范围，在已有工程中只重画获准部分。项目设置 `"frame_patches":"patches"`，将每个目标对应的一张同尺寸 RGB PNG 放在该目录。按**成片零基帧号**命名，例如 `patches/00000019.png`。目录必须是工程内真实子目录，不能是链接或 `.vibefilm`。单帧不超过 32 MB。工具不调用任意脚本，不猜缺失帧，不自动生成画面。
 
-默认只接收无音轨输入。0.6 起可在末步设置 `audio_track` 选择一条已配置的完整轨道，见[保声限制及验收](delivery.md)。两种模式都要求无旋转、方形像素、初始 PTS 为零、每帧时长可用整数毫秒表示的恒定帧率中间片，例如 25 或 50 fps。输入为 2–10000 帧，总像素至多 10 亿；目标 PNG 总量还受工程 `max_frames` 和 `max_pixels` 限制。原混音或带声成片请另行保留。**只重画目标帧，但会完整解码、编码和验证整条视频**。保护区比对完整 RGB24 与时间戳，不保证压缩码流、色彩元数据、字幕或未选择的音轨。
+默认只接收无音轨输入。0.6 起可在末步设置 `audio_track` 选择一条已配置的完整轨道，见[保声限制及验收](delivery.md)。两种模式都要求无旋转、方形像素、初始 PTS 为零、恒定帧率中间片，例如 24、25、29.97、30 或 50 fps。输入为 2–10000 帧，总像素至多 10 亿；目标 PNG 总量还受工程 `max_frames` 和 `max_pixels` 限制。原混音或带声成片请另行保留。**只重画目标帧，但会完整解码、编码和验证整条视频**。保护区比对完整 RGB24 与时间戳，不保证压缩码流、色彩元数据、字幕或未选择的音轨。
 
 先检查 `awaiting_approval`、计划 ID、目标、保护范围、PNG 内容和存储空间。仅在明确获准后使用：
 
@@ -79,7 +79,7 @@ CLI 的 `ok` 和返回码描述命令是否成功返回结果。自动化必须�
 vibefilm flow edit.flow.json --execute PLAN_ID --allow-patch --desk
 ```
 
-引擎先写临时 FFV1/Matroska，验收通过才保留独立修订片，路径在最后一步 `artifacts["revision.mkv"]`。不写回 A，不改工程的 `reference`。样例 `python examples/flow_demo.py demo/flow` 自带已知测试答案，只给原创样例生成授权帧，不用于代替真实项目的确认。
+引擎先写临时 FFV1 修订片（帧时长为整毫秒时用 Matroska `.mkv`；24、29.97、30 fps 等用 MP4 `.mp4`，以保留精确时基；键名仍为 `revision.mkv`），验收通过才保留独立修订片，路径在最后一步 `artifacts["revision.mkv"]`。不写回 A，不改工程的 `reference`。样例 `python examples/flow_demo.py demo/flow` 自带已知测试答案，只给原创样例生成授权帧，不用于代替真实项目的确认。
 
 ## 嵌入 Agent
 

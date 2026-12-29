@@ -51,21 +51,20 @@ def inputs(w, ticket, audio_track=None, render_set=None, *, allow_stale_render_s
     if t.pts[0] != 0 or t.n < 2 or t.n > 10000 or m["width"] * m["height"] * t.n > 1_000_000_000:
         raise ValueError("Patch supports 2..10000 frames starting at PTS zero, up to 1 Gpx total")
     dt = t.at(1)
-    if (
-        (dt * 1000).denominator != 1
-        or t.duration != dt * t.n
-        or any(t.at(i) != i * dt for i in range(t.n))
-    ):
-        raise ValueError("Patch requires constant, millisecond-exact timing (e.g. 25 or 50 fps)")
+    if dt <= 0 or t.duration != dt * t.n or any(t.at(i) != i * dt for i in range(t.n)):
+        raise ValueError("Patch requires constant frame timing (e.g. 24, 25, 30, 29.97 or 50 fps)")
     if (
         contract["allowed_frames"] > w.config.limits.max_frames
         or contract["allowed_frames"] * m["width"] * m["height"] > w.config.limits.max_pixels
     ):
         raise ValueError("Patch exceeds project frame or pixel budget")
+    set_dir = dep_hashes = None
     if render_set is not None:
         from .render import load_artifact_set
 
-        frames, _, _ = load_artifact_set(w, render_set, contract, allow_stale=allow_stale_render_set)
+        frames, set_dir, dep_hashes = load_artifact_set(
+            w, render_set, contract, allow_stale=allow_stale_render_set
+        )
     else:
         frames = {n: read_frame(w, n)[1] for s in ticket.targets for n in range(s.start, s.end)}
     clip = None
@@ -73,7 +72,12 @@ def inputs(w, ticket, audio_track=None, render_set=None, *, allow_stale_render_s
         clip = load(w, audio_track, Span(start=0, end=t.n))
         if not clip.complete:
             raise ValueError("Patch audio requires full coverage of the picture, without gaps")
-    return contract, frames, clip
+    return contract, frames, clip, set_dir, dep_hashes
+
+
+def container_for(dt):
+    """Matroska stores 1 ms ticks; other constant rates go to MP4 with an exact per-track timescale."""
+    return ("matroska", ".mkv") if (dt * 1000).denominator == 1 else ("mp4", ".mp4")
 
 
 def audio_info(clip):
@@ -137,9 +141,10 @@ def encode(w, hashes, dest, clip=None, *, source_dir=None):
     with (
         video(w.source) as (src, stream),
         dest.open("xb") as out,
-        av.open(out, "w", format="matroska") as mux,
+        av.open(out, "w", format=container_for(dt)[0]) as mux,
     ):
         target = mux.add_stream("ffv1", rate=1 / dt)
+        target.time_base = dt
         target.width = t.info["width"]
         target.height = t.info["height"]
         target.pix_fmt = "bgr0"
@@ -182,21 +187,17 @@ def encode(w, hashes, dest, clip=None, *, source_dir=None):
 def render(
     w, ticket, expected, directory, audio_track=None, render_set=None, *, allow_stale_render_set=False
 ):
-    contract, frames, clip = inputs(
+    # inputs() already verified the render_set once; reuse it instead of re-hashing every PNG.
+    contract, frames, clip, set_dir, dep_hashes = inputs(
         w, ticket, audio_track, render_set, allow_stale_render_set=allow_stale_render_set
     )
-    set_dir = None
-    dep_hashes = None
     if render_set is not None:
         from .render import load_artifact_set
-
-        frames, set_dir, dep_hashes = load_artifact_set(
-            w, render_set, contract, allow_stale=allow_stale_render_set
-        )
     if signature(frames, clip, render_set, dep_hashes, allow_stale_render_set) != expected:
         raise ValueError("Patch input changed; plan again")
+    suffix = container_for(w.video.at(1))[1]
     with TemporaryDirectory(dir=directory, prefix=".draft-") as temp:
-        draft = Path(temp) / "draft.mkv"
+        draft = Path(temp) / ("draft" + suffix)
         expected_audio = audio_info(clip) if clip is not None else None
         if set_dir is None:
             encode(w, frames, draft, clip)
@@ -219,7 +220,7 @@ def render(
             result["passed"] = result["passed"] and audio["passed"]
         if result["passed"]:
             # Publish only a verified revision. Crash recovery never overwrites an old file.
-            name = "revision-" + result["reference"][:24] + ".mkv"
+            name = "revision-" + result["reference"][:24] + suffix
             final = directory / name
             if final.exists() or final.is_symlink():
                 raise ValueError("Revision destination already exists")
