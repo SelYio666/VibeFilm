@@ -94,14 +94,9 @@ def cost(w, s):
             requires_local_render_approval=True,
         )
     elif s.op == "patch":
-        contract, frames, clip = patch.inputs(
+        contract, frames, clip, _, dep_hashes = patch.inputs(
             w, s.ticket, s.audio_track, s.render_set, allow_stale_render_set=s.allow_stale_render_set
         )
-        dep_hashes = None
-        if s.render_set is not None:
-            _, _, dep_hashes = render.load_artifact_set(
-                w, s.render_set, contract, allow_stale=s.allow_stale_render_set
-            )
         if clip is not None:
             info.update(audio=patch.audio_info(clip), audio_bytes=clip.pcm.nbytes)
         info.update(

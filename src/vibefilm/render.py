@@ -106,7 +106,7 @@ def _no_symlink_chain(root: Path, path: Path) -> None:
             raise ValueError(f"Refusing symlink path component: {rel.as_posix()}")
 
 
-def _resolve_project_file(w, relative: str) -> tuple[str, Path, str]:
+def _resolve_project_file(w, relative: str, memo: dict | None = None) -> tuple[str, Path, str]:
     part = Path(relative)
     if (
         not relative
@@ -131,7 +131,7 @@ def _resolve_project_file(w, relative: str) -> tuple[str, Path, str]:
         raise ValueError(f"Dependency is not a regular file: {relative}")
     if resolved.stat().st_size > MAX_DEP_BYTES:
         raise ValueError(f"Dependency exceeds {MAX_DEP_BYTES} bytes: {relative}")
-    return part.as_posix(), resolved, fingerprint(resolved)
+    return part.as_posix(), resolved, _hash_once(resolved, memo)
 
 
 def _resolve_project_dir(w, relative: str) -> Path:
@@ -153,6 +153,7 @@ def _resolve_project_dir(w, relative: str) -> Path:
 
 
 def validate_png_bytes(raw: bytes, width: int, height: int, label: str = "frame"):
+    """Return (None, png_sha256, rgb24_sha256). No caller keeps the decoded image, so none is copied."""
     if len(raw) > MAX_PNG_BYTES:
         raise ValueError(f"{label}: PNG exceeds {MAX_PNG_BYTES} bytes")
     try:
@@ -163,7 +164,7 @@ def validate_png_bytes(raw: bytes, width: int, height: int, label: str = "frame"
                     f"{label}: expected single RGB PNG {(width, height)}, got {im.mode} {im.size}"
                 )
             rgb_sha = hashlib.sha256(im.tobytes()).hexdigest()
-            return im.copy(), hashlib.sha256(raw).hexdigest(), rgb_sha
+            return None, hashlib.sha256(raw).hexdigest(), rgb_sha
     except ValueError:
         raise
     except Exception as e:
@@ -480,10 +481,11 @@ def _plan_internal(
 
     proj_dep_entries: list[tuple[str, Path, str]] = []
     proj_dep_blockers: list[dict] = []
+    dep_memo: dict = {}  # shots often share files; hash each once per plan
     if proj_render is not None:
         for rel in sorted(proj_render.dependencies):
             try:
-                proj_dep_entries.append(_resolve_project_file(w, rel))
+                proj_dep_entries.append(_resolve_project_file(w, rel, dep_memo))
             except ValueError as e:
                 code = "missing_dependency" if "Missing" in str(e) else "invalid_dependency"
                 proj_dep_blockers.append(dict(code=code, scope="project", path=rel, message=str(e)))
@@ -570,7 +572,7 @@ def _plan_internal(
                 if rel in seen_paths:
                     continue
                 try:
-                    item = _resolve_project_file(w, rel)
+                    item = _resolve_project_file(w, rel, dep_memo)
                     dep_entries.append(item)
                     seen_paths.add(item[0])
                 except ValueError as e:
@@ -1116,19 +1118,47 @@ def _collect_plan_dependencies(runtime_tasks: list[dict]) -> list[dict]:
     return [dict(path=p, sha256=by_path[p]) for p in sorted(by_path)]
 
 
-def _verify_files(entries) -> None:
+def _file_stamp(path: Path) -> tuple:
+    st = path.stat()
+    return (st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns)
+
+
+def _hash_once(path: Path, memo: dict | None) -> str:
+    """Full SHA-256, skipped when memo holds a hash taken under the same stat (as video.unchanged())."""
+    stamp = _file_stamp(path)
+    if memo is not None and memo.get(path, (None,))[0] == stamp:
+        return memo[path][1]
+    sha = fingerprint(path)
+    if memo is not None and _file_stamp(path) == stamp:
+        memo[path] = (stamp, sha)
+    return sha
+
+
+def _verify_files(entries, memo: dict | None = None) -> None:
+    """Without memo every file is fully re-hashed; with memo only files whose stat changed are."""
     checked = {}
     for rel, path, expected_sha in entries:
         if path not in checked:
             if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_DEP_BYTES:
                 raise ValueError(f"Render dependency changed during execution: {rel}")
-            checked[path] = fingerprint(path)
+            checked[path] = _hash_once(path, memo)
         if checked[path] != expected_sha:
             raise ValueError(f"Render dependency changed during execution: {rel}")
 
 
-def _verify_deps_unchanged(runtime_tasks: list[dict]) -> None:
-    _verify_files(entry for rt in runtime_tasks for entry in rt["dep_entries"])
+def _verify_deps_unchanged(runtime_tasks: list[dict], memo: dict | None = None) -> None:
+    _verify_files((entry for rt in runtime_tasks for entry in rt["dep_entries"]), memo)
+
+
+def _stage_png(frame_dir: Path, n: int, raw: bytes) -> Path:
+    """Keep validated frames on disk until publish instead of holding every PNG in memory."""
+    path = frame_dir / f"{n:08d}.png"
+    path.write_bytes(raw)
+    return path
+
+
+def _payload_bytes(payload: dict) -> bytes:
+    return payload["raw"] if "raw" in payload else payload["path"].read_bytes()
 
 
 def _snapshot_dependencies(
@@ -1314,7 +1344,7 @@ def _publish_artifact_set(
             tmp = Path(staging) / "set"
             tmp.mkdir()
             for n in expected_frames:
-                raw = frame_payloads[n]["raw"]
+                raw = _payload_bytes(frame_payloads[n])
                 _, p_sha, px_sha = validate_png_bytes(
                     raw, plan_result["width"], plan_result["height"], f"publish:#{n}"
                 )
@@ -1697,10 +1727,13 @@ def execute(
         created_set_dir: Path | None = None
         receipt_written = False
         completed_state = None
+        frame_dir = exec_dir / ".frames"
+        dep_memo: dict = {}
 
         try:
             w.video.unchanged()
-            _verify_deps_unchanged(runtime_tasks)
+            _verify_deps_unchanged(runtime_tasks, dep_memo)
+            frame_dir.mkdir()
             with TemporaryDirectory(dir=run_dir, prefix=".deps-") as snap_dir:
                 dep_snaps = _snapshot_dependencies(runtime_tasks, Path(snap_dir))
                 for rt in runtime_tasks:
@@ -1714,8 +1747,9 @@ def execute(
                     quarantined = None
 
                     # Pre-frame drift guard: verify video and all declared dependencies before reading/drawing.
+                    # Like video.unchanged(), a file is re-hashed only when its stat changed.
                     w.video.unchanged()
-                    _verify_deps_unchanged(runtime_tasks)
+                    _verify_deps_unchanged(runtime_tasks, dep_memo)
 
                     if task["cacheable"] and task["cache_key"]:
                         c_status, _, checked_sha, c_reason = inspect_cache_entry(
@@ -1765,15 +1799,16 @@ def execute(
                             output_context=dict(task["output_context"]),
                             dependencies=snapped_deps,
                         )
-                        _verify_files(snapped_deps)
+                        _verify_files(snapped_deps, dep_memo)
                         image = adapter.render_frame(frame_req)
                         raw, png_sha, pixel_sha = encode_png_bytes(
                             image, task["width"], task["height"], f"render:#{n}"
                         )
+                        del image
                         # Check both the project originals and the bytes exposed to the adapter.
-                        _verify_files(snapped_deps)
+                        _verify_files(snapped_deps, dep_memo)
                         w.video.unchanged()
-                        _verify_deps_unchanged(runtime_tasks)
+                        _verify_deps_unchanged(runtime_tasks, dep_memo)
                         if task["cacheable"] and task["cache_key"]:
                             quarantined, was_corrupt = _commit_cache_entry(
                                 w,
@@ -1799,7 +1834,7 @@ def execute(
 
                     elapsed_ms = round((time.perf_counter() - t0) * 1000, 3)
                     frame_payloads[n] = dict(
-                        raw=raw,
+                        path=_stage_png(frame_dir, n, raw),
                         png_sha256=png_sha,
                         pixel_sha256=pixel_sha,
                         cache_key=task["cache_key"],
@@ -1841,6 +1876,7 @@ def execute(
                 execution_id=exec_id,
                 plan_dependencies=plan_dependencies,
             )
+            shutil.rmtree(frame_dir, ignore_errors=True)
             if created_new_set:
                 created_set_dir = (w.root / set_manifest_rel).parent
             summary = dict(
@@ -1900,6 +1936,7 @@ def execute(
             _save_run_state(state_path, completed_state)
             return receipt
         except BaseException as e:
+            shutil.rmtree(frame_dir, ignore_errors=True)
             # An interrupt immediately AFTER os.replace must not undo a durable commit.
             if completed_state is not None and _load_run_state(state_path) == completed_state:
                 raise
@@ -2024,8 +2061,11 @@ def ingest(
         created_set_dir: Path | None = None
         receipt_written = False
         completed_state = None
+        # Run-local copies of validated PNGs, so the batch is not held in memory.
+        frame_dir = exec_dir / ".frames"
 
         try:
+            frame_dir.mkdir()
             # --- Phase A: Read-only full-batch validation (ZERO cache or artifact-set writes!) ---
             src_root = _resolve_project_dir(w, source_dir)
             expected_by_name = {f"{rt['task']['frame']:08d}.png": rt for rt in runtime_tasks}
@@ -2103,7 +2143,7 @@ def ingest(
                         rt=rt,
                         frame=n,
                         fpath=fpath,
-                        raw=raw,
+                        staged=_stage_png(frame_dir, n, raw),
                         png_sha=png_sha,
                         pixel_sha=pixel_sha,
                         ext_cache_key=ext_cache_key,
@@ -2129,7 +2169,7 @@ def ingest(
                 n = item["frame"]
                 sid = task["shot_id"]
                 frame_payloads[n] = dict(
-                    raw=item["raw"],
+                    path=item["staged"],
                     png_sha256=item["png_sha"],
                     pixel_sha256=item["pixel_sha"],
                     cache_key=item["ext_cache_key"],
@@ -2151,10 +2191,11 @@ def ingest(
                 current_frame = n
                 quarantined = None
                 if item["ext_cache_key"]:
+                    # _commit_cache_entry re-validates these bytes against png_sha/pixel_sha.
                     quarantined, was_corrupt = _commit_cache_entry(
                         w,
                         item["ext_cache_key"],
-                        item["raw"],
+                        item["staged"].read_bytes(),
                         width=task["width"],
                         height=task["height"],
                         adapter_id=adapter.id,
@@ -2201,6 +2242,7 @@ def ingest(
                 execution_id=exec_id,
                 plan_dependencies=plan_dependencies,
             )
+            shutil.rmtree(frame_dir, ignore_errors=True)
             if created_new_set:
                 created_set_dir = (w.root / set_manifest_rel).parent
             summary = dict(
@@ -2264,6 +2306,7 @@ def ingest(
             return receipt
 
         except BaseException as e:
+            shutil.rmtree(frame_dir, ignore_errors=True)
             # An interrupt immediately AFTER os.replace must not undo a durable commit.
             if completed_state is not None and _load_run_state(state_path) == completed_state:
                 raise
